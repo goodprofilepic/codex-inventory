@@ -1,0 +1,53 @@
+name: Build Scriptorium Gutenberg Batch 028
+
+on:
+  push:
+    branches:
+      - batch028-gutenberg
+    paths:
+      - 'batch028/**'
+      - '.github/workflows/build-gutenberg-batch028.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-batch-028:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Batch 028 inventory, builder, and discovery script
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install downloader dependencies
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Discover new-author Christian plain-text works
+        run: |
+          python batch028/discover_batch028.py \
+            --inventory batch028/inventory.csv \
+            --max-candidates 700 \
+            --out batch028/works-screened.json
+
+      - name: Retrieve, deduplicate, clean, and validate complete texts
+        run: |
+          python scripts/build_gutenberg_batch025.py \
+            --work-list batch028/works-screened.json \
+            --inventory batch028/inventory.csv \
+            --minimum-words 600 \
+            --max-accepted 188 \
+            --out build/Scriptorium_Gutenberg_Batch_028.zip
+
+      - name: Upload the finished ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scriptorium_Gutenberg_Batch_028
+          path: build/Scriptorium_Gutenberg_Batch_028.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
