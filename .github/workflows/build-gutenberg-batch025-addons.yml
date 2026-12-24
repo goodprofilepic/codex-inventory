@@ -1,0 +1,46 @@
+name: Build Scriptorium Gutenberg Batch 025 Add-ons
+
+on:
+  push:
+    branches:
+      - batch025-addons
+    paths:
+      - 'batch025/**'
+      - 'scripts/build_gutenberg_batch025.py'
+      - '.github/workflows/build-gutenberg-batch025.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-batch-025:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the curated candidate list and builder
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install downloader dependencies
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Retrieve, clean, deduplicate, and validate actual Gutenberg texts
+        run: |
+          python scripts/build_gutenberg_batch025.py \
+            --work-list batch025/works-screened.json \
+            --inventory batch025/inventory.csv \
+            --minimum-words 600 \
+            --out build/Scriptorium_Gutenberg_Batch_025_Addons.zip
+
+      - name: Upload the ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scriptorium_Gutenberg_Batch_025_Addons
+          path: build/Scriptorium_Gutenberg_Batch_025_Addons.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
