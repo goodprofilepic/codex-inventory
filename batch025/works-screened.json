@@ -476,5 +476,96 @@
     "date": "Nineteenth century",
     "source_edition": "Project Gutenberg public-domain plain-text edition; the title page and source transcription are retained in the text.",
     "description": "A memoir of a Trappist religious and missionary, recording his spiritual life, vocation, and work in Nova Scotia."
+  },
+  {
+    "id": 36081,
+    "title": "Luther's Small Catechism Explained in Questions and Answers",
+    "author": "Harald Ulrik Sverdrup",
+    "date": "Nineteenth century; English translation published in the early twentieth century",
+    "translator": "Hans Andreas Urseth",
+    "source_edition": "Project Gutenberg transcription credited to Larry B. Harrison and the Online Distributed Proofreading Team.",
+    "description": "A Lutheran catechetical exposition of the Small Catechism, explaining the Ten Commandments, Apostles' Creed, Lord's Prayer, and the duties of Christian faith."
+  },
+  {
+    "id": 1759,
+    "title": "The Black-Bearded Barbarian: The Life of George Leslie Mackay of Formosa",
+    "author": "Mary Esther Miller MacGregor",
+    "date": "Early twentieth century",
+    "source_edition": "Project Gutenberg public-domain transcription produced by an anonymous volunteer and David Widger.",
+    "description": "A missionary biography of George Leslie Mackay, the Canadian Presbyterian missionary whose work in Formosa (Taiwan) combined preaching, education, medicine, and church planting."
+  },
+  {
+    "id": 16581,
+    "title": "The Life of Jesus",
+    "author": "Ernest Renan",
+    "date": "1863; English edition in the nineteenth century",
+    "source_edition": "Project Gutenberg English-language transcription produced by Juliet Sutherland, Linda Cantoni, and the Online Distributed Proofreading Team.",
+    "description": "Renan's influential historical portrait of Jesus, a major nineteenth-century work of critical scholarship and an important document in the history of modern Christology."
+  },
+  {
+    "id": 23123,
+    "title": "Old Daniel",
+    "author": "Thomas Hodson",
+    "date": "Early twentieth century",
+    "source_edition": "Project Gutenberg transcription produced by Nick Hodson of London, England.",
+    "description": "A Christian missionary narrative set in India, following an elderly Indian convert and exploring Christian faith, village life, and the influence of mission work."
+  },
+  {
+    "id": 10022,
+    "title": "White Queen of the Cannibals: The Story of Mary Slessor of Calabar",
+    "author": "A. J. Bueltmann",
+    "date": "Early twentieth century",
+    "source_edition": "Project Gutenberg transcription produced by Stan Goodman, Thomas Hutchinson, and PG Distributed Proofreaders.",
+    "description": "A popular Christian biography of Mary Slessor, recounting her missionary work in Calabar and her efforts to serve women, children, and local communities."
+  },
+  {
+    "id": 8579,
+    "title": "Daughters of the Cross: or, Woman's Mission",
+    "author": "Daniel C. Eddy",
+    "date": "Nineteenth century",
+    "source_edition": "Project Gutenberg transcription produced by Charles Aldarondo, Charles Franks, and the Online Distributed Proofreading Team.",
+    "description": "A collection of Christian biographies of women missionaries, including Harriet Newell, Ann Judson, Henrietta Shuck, and other pioneers of Protestant mission."
+  },
+  {
+    "id": 16276,
+    "title": "The Power of Faith: Exemplified in the Life and Writings of the Late Mrs. Isabella Graham",
+    "author": "Isabella Graham",
+    "date": "Early nineteenth century",
+    "source_edition": "Project Gutenberg transcription produced by Juliet Sutherland, Tom Roch, and the Online Distributed Proofreading Team.",
+    "description": "A Christian biography and devotional collection presenting Isabella Graham's life, writings, religious convictions, and practical works of charity."
+  },
+  {
+    "id": 17115,
+    "title": "Fruits of Toil in the London Missionary Society",
+    "author": "London Missionary Society",
+    "date": "Nineteenth century",
+    "editor": "London Missionary Society",
+    "source_edition": "Project Gutenberg transcription produced by Ron Swanson.",
+    "description": "A report and historical account of missionary work undertaken by the London Missionary Society, preserving accounts of stations, converts, schools, and Christian missions."
+  },
+  {
+    "id": 10369,
+    "title": "Memoir and Diary of John Yeardley, Minister of the Gospel",
+    "author": "John Yeardley",
+    "date": "Nineteenth century; posthumous edition",
+    "editor": "Charles Tylor",
+    "source_edition": "Project Gutenberg transcription prepared by Joshua Hutchinson, Sheila Vogtmann, and Project Gutenberg Distributed Proofreaders.",
+    "description": "The spiritual memoir and diary of Quaker minister John Yeardley, recording his religious life, travels, ministry, and work among Friends in Britain and abroad."
+  },
+  {
+    "id": 13781,
+    "title": "The Life of James Renwick: A Historical Sketch of His Life, Labours and Martyrdom",
+    "author": "Thomas Houston",
+    "date": "Nineteenth century",
+    "source_edition": "Project Gutenberg transcription produced by Jordan Dohms and the Online Distributed Proofreading Team.",
+    "description": "A Scottish Covenanter biography of James Renwick, recounting his ministry, persecution, theological convictions, and martyrdom during the Killing Times."
+  },
+  {
+    "id": 26522,
+    "title": "George Müller of Bristol, and His Witness to a Prayer-Hearing God",
+    "author": "Arthur T. Pierson",
+    "date": "1899",
+    "source_edition": "Project Gutenberg transcription produced by Carl D. DuBois.",
+    "description": "A biography of George Müller emphasizing his conversion, orphanage ministry, trust in divine provision, and lifelong witness to answered prayer."
   }
 ]
