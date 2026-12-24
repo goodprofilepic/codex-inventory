@@ -675,15 +675,6 @@
     "rights_notes": "Project Gutenberg identifies this eBook as public domain in the United States."
   },
   {
-    "id": 35354,
-    "title": "Moral Theology: A Complete Course Based on St. Thomas Aquinas and the Best Modern Authorities",
-    "author": "John A. McHugh and Charles J. Callan",
-    "date": "Not stated in the Project Gutenberg catalog record",
-    "source_edition": "Project Gutenberg English-language public-domain plain-text edition; original bibliographic details retained where supplied by the source.",
-    "description": "A complete Christian primary-source work by John A. McHugh and Charles J. Callan, included for its contribution to Christian preaching, theology, church history, devotional life, biblical study, or missionary literature.",
-    "rights_notes": "Project Gutenberg identifies this eBook as public domain in the United States."
-  },
-  {
     "id": 58062,
     "title": "The Preacher's Complete Homiletic Commentary, Volume 15: Isaiah",
     "author": "Robert Aitkin Bertram and Alfred Tucker",
@@ -1391,6 +1382,36 @@
     "date": "1897",
     "source_edition": "Project Gutenberg English-language public-domain plain-text transcription; bibliographic details are retained from the source record.",
     "description": "A Christian theological, devotional, historical, ethical, or missionary primary-source work by Milton Valentine.",
+    "rights_notes": "Project Gutenberg identifies this eBook as public domain in the United States."
+  },
+  {
+    "id": 13871,
+    "title": "The Practice of the Presence of God the Best Rule of a Holy Life",
+    "author": "Brother of the Resurrection Lawrence",
+    "date": "1692; English translation published before 1929",
+    "translator": "Translated from the French; translator not identified in Project Gutenberg metadata",
+    "source_edition": "Project Gutenberg public-domain English plain-text edition of a seventeenth-century devotional work.",
+    "description": "A classic devotional work on cultivating continual awareness of God's presence in ordinary life, presented through conversations and letters.",
+    "rights_notes": "Project Gutenberg identifies this eBook as public domain in the United States."
+  },
+  {
+    "id": 1039,
+    "title": "Missionary Travels and Researches in South Africa",
+    "author": "David Livingstone",
+    "date": "1857",
+    "translator": "Not applicable; originally written in English",
+    "source_edition": "Project Gutenberg public-domain plain-text edition; source contributor states the text was typed twice and electronically compared.",
+    "description": "A missionary travel narrative by David Livingstone, documenting his journeys, evangelistic work, and observations in southern and central Africa.",
+    "rights_notes": "Project Gutenberg identifies this eBook as public domain in the United States; the contributor describes a manually typed and electronically compared text, not OCR."
+  },
+  {
+    "id": 13262,
+    "title": "The Personal Life of David Livingstone",
+    "author": "William Garden Blaikie",
+    "date": "1880",
+    "translator": "Not applicable; originally written in English",
+    "source_edition": "Project Gutenberg public-domain plain-text edition, transcribed by the Online Distributed Proofreading Team.",
+    "description": "A biographical study of David Livingstone with emphasis on his Christian character, missionary vocation, journals, and correspondence.",
     "rights_notes": "Project Gutenberg identifies this eBook as public domain in the United States."
   }
 ]
