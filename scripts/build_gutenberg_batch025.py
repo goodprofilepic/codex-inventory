@@ -510,11 +510,28 @@ def main() -> int:
             if "_" in body:
                 raise ValueError("Plain-text emphasis underscores remain after cleanup")
             first_line = next((line.strip() for line in body.splitlines() if line.strip()), "")
-            if first_line and len(first_line.split()) < 3 and not re.fullmatch(
-                r"(?:PREFACE|PREFATORY NOTE|INTRODUCTION|FOREWORD|DEDICATION|TO THE READER|"
-                r"PROLOGUE|PRELUDE|CHAPTER(?: [IVXLCDM0-9]+)?|BOOK(?: [IVXLCDM0-9]+)?|"
-                r"SERMON(?: [IVXLCDM0-9]+)?)", first_line, re.I
-            ):
+            normalized_first_line = re.sub(
+                r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", first_line
+            ).strip()
+            heading_ok = bool(re.fullmatch(
+                r"(?:PREFACE(?: BY THE (?:EDITOR|AUTHOR))?|PREFATORY NOTE|INTRODUCTION|"
+                r"FOREWORD|DEDICATION|TO THE READER|PROLOGUE|PRELUDE|"
+                r"INTRODUCTORY NOTE|CHAPTER(?: [IVXLCDM0-9]+)?|BOOK(?: [IVXLCDM0-9]+)?|"
+                r"SERMON(?: [IVXLCDM0-9]+)?|A SERMON|TRANSUBSTANTIATION)",
+                normalized_first_line, re.I
+            ))
+            # Short uppercase section titles (e.g. "GOD'S WORLD") are valid
+            # first headings, but reject isolated title-page names and boilerplate.
+            excluded_stub_headings = {
+                "ETC", "LIFE", "JAMES ALBERT", "WORDSWORTH",
+                "TRANSCRIBER'S NOTES", "TRANSCRIBER'S NOTE",
+            }
+            upper_heading_ok = (
+                normalized_first_line.isupper()
+                and 2 <= len(normalized_first_line.split()) <= 14
+                and normalized_first_line not in excluded_stub_headings
+            )
+            if first_line and len(first_line.split()) < 3 and not (heading_ok or upper_heading_ok):
                 raise ValueError(f"Opening begins with a fragment/title stub: {first_line!r}")
             opening_letters = re.search(r"[A-Za-z]", body[:300])
             if opening_letters and opening_letters.group(0).islower():
