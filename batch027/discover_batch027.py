@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Parallel Gutendex discovery for a large, new-author Christian text batch."""
+"""Discover new-author Christian works from Project Gutenberg's bulk CSV catalog."""
 from __future__ import annotations
 
 import argparse
-import concurrent.futures
+import csv
+import gzip
+import io
 import json
-import math
 import re
 import sys
 from pathlib import Path
@@ -18,20 +19,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_gutenberg_batch025 as builder
 
-TOPICS = [
-    "Christianity", "Christian theology", "church history", "Christian missions",
-    "missionaries", "sermons", "Bible", "Christian biography", "Christian life",
-    "Catholic Church", "Protestantism", "Methodism", "Baptists",
-    "Presbyterian Church", "Quakers", "Christian ethics", "Christian devotion",
-]
-SEARCHES = [
-    "Christian doctrine", "Christian missions", "history of the Christian church",
-    "Christian devotional", "sermons Christianity", "Christian biography",
-    "biblical commentary", "Christian apologetics", "Christian spirituality",
-    "history of the Church", "Christian theology", "Christian ethics",
-    "missionary biography", "Christian prayer", "Christian evidences",
-    "church fathers Christianity", "Bible exposition",
-]
+CATALOG_URL = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
+
+STRONG = (
+    "christianity", "christian theology", "christian religion", "church history",
+    "church of christ", "church fathers", "christian missions", "missionaries",
+    "sermons", "bible", "biblical", "holy bible", "gospel", "christian ethics",
+    "christian biography", "catholic church", "protestantism", "methodist",
+    "baptist", "presbyterian", "quaker", "christian devotion", "christian prayer",
+    "christian worship", "christian life", "life of christ", "religious life",
+    "scripture", "apostolic", "evangelical", "reformation",
+)
 TERMS = (
     "christian", "christ", "jesus", "church", "theolog", "religio", "bible",
     "biblical", "scripture", "mission", "sermon", "worship", "gospel",
@@ -39,72 +37,117 @@ TERMS = (
     "apostol", "evangel", "catholic", "protestant", "methodist", "baptist",
     "presbyterian", "quaker", "puritan", "reformation", "communion",
     "atonement", "resurrection", "ministry", "divine", "sacred",
-    "confession", "catechism", "homiletic", "religious life", "devotion",
-)
-STRONG = (
-    "christianity", "theology", "church history", "missionaries", "missions",
-    "sermons", "bible", "biblical", "catholic church", "methodist",
-    "baptist", "presbyterian", "protestantism", "christian ethics",
-    "christian biography", "christian life", "christian devotion",
-    "christian spirituality", "church fathers",
+    "confession", "catechism", "homiletic", "devotion",
 )
 FICTION = ("fiction", "novel", "short stories", "juvenile fiction", "romance fiction")
+BAD_TYPES = {"sound", "dataset", "image", "other"}
 
-def fetch_page(query: tuple[str, str]) -> tuple[list[dict], str | None]:
-    kind, value = query
-    params = {"languages": "en", kind: value}
-    url = "https://gutendex.com/books/"
-    books: list[dict] = []
-    try:
-        for page in range(2):
-            response = requests.get(url, params=params if page == 0 else None,
-                                    timeout=(12, 35),
-                                    headers={"User-Agent": "ScriptoriumReadingRoom/Batch027"})
-            response.raise_for_status()
-            payload = response.json()
-            books.extend(payload.get("results", []))
-            url = payload.get("next")
-            if not url:
-                break
-        return books, None
-    except Exception as exc:
-        return books, f"{kind}={value}: {type(exc).__name__}: {exc}"
+def session() -> requests.Session:
+    s = requests.Session()
+    retry = Retry(total=4, connect=4, read=4, backoff_factor=1.0,
+                  status_forcelist=(429, 500, 502, 503, 504),
+                  allowed_methods=frozenset(["GET"]))
+    s.mount("https://", HTTPAdapter(max_retries=retry))
+    s.headers.update({"User-Agent": "ScriptoriumReadingRoomBatch027/1.0"})
+    return s
 
-def score_book(book: dict) -> float | None:
-    title = (book.get("title") or "").casefold()
-    subjects = [str(v) for v in (book.get("subjects") or [])]
-    shelves = [str(v) for v in (book.get("bookshelves") or [])]
-    metadata = " ".join(subjects + shelves).casefold()
-    all_text = f"{title} {metadata}"
-    strong_hits = sum(1 for term in STRONG if term in metadata)
-    term_hits = sum(1 for term in TERMS if term in all_text)
-    if strong_hits == 0 and term_hits < 2:
+def parse_author(raw: str) -> str | None:
+    value = (raw or "").strip()
+    if not value or value.casefold() in {"anonymous", "unknown", "various"}:
         return None
+    value = re.sub(r"\s*\[[^\]]+\]\s*", " ", value).strip()
+    value = re.sub(r",?\s*\d{3,4}\s*-\s*(?:\d{3,4})?\s*$", "", value).strip()
+    value = re.sub(r"\s+", " ", value)
+    # PG creator strings commonly use "Surname, Given names (expanded form)".
+    # Convert that authority form to the natural name form used by the Scriptorium inventory.
+    if "," in value:
+        surname, given = value.split(",", 1)
+        given = re.sub(r"\([^)]*\)", "", given).strip(" ,")
+        given = re.sub(r",\s*$", "", given).strip()
+        if given and not re.search(r"\b(?:of|de|van|von|saint|st\.)\b", given, re.I):
+            value = f"{given} {surname.strip()}"
+        else:
+            value = f"{surname.strip()}, {given}".strip(" ,")
+    value = re.sub(r"\s+", " ", value).strip(" ,;")
+    if len(builder.name_parts(value)) < 2:
+        return None
+    return value
+
+def catalog_matches(row: dict) -> tuple[float, dict] | None:
+    if (row.get("Type") or "").strip().casefold() != "text":
+        return None
+    if (row.get("Language") or "").strip().casefold() != "en":
+        return None
+    title = (row.get("Title") or "").strip()
+    if not title:
+        return None
+
+    author_field = (row.get("Authors") or "").strip()
+    people = [parse_author(p) for p in author_field.split(";") if p.strip()]
+    people = [p for p in people if p]
+    if len(people) != 1:
+        return None
+    author = people[0]
+
+    subjects = [x.strip() for x in (row.get("Subjects") or "").split(";") if x.strip()]
+    shelves = [x.strip() for x in (row.get("Bookshelves") or "").split(";") if x.strip()]
+    metadata = " ".join(subjects + shelves).casefold()
+    combined = f"{title} {metadata}".casefold()
+    strong_hits = sum(1 for term in STRONG if term in combined)
+    term_hits = sum(1 for term in TERMS if term in combined)
+    if strong_hits == 0 and term_hits < 3:
+        return None
+    # Keep this focused on primary Christian writings rather than novels or fiction.
     if any(term in metadata for term in FICTION):
         return None
-    # Reject books that are only generically about "religion" unless Christian
-    # terminology appears in the title or the catalog subject metadata.
-    christian_context = any(term in all_text for term in (
+    if not any(term in combined for term in (
         "christ", "jesus", "church", "bible", "scripture", "gospel",
         "mission", "saint", "catholic", "protestant", "methodist",
         "baptist", "presbyterian", "quaker", "apostol", "evangel",
-    ))
-    if not christian_context:
+    )):
         return None
-    downloads = int(book.get("download_count") or 0)
-    return strong_hits * 5 + term_hits * 2 + math.log10(downloads + 1)
+
+    try:
+        ebook_id = int((row.get("Text#") or "").strip())
+    except ValueError:
+        return None
+    description_terms = (subjects + shelves)[:10]
+    description = (
+        f"A Christian primary-source work by {author}. "
+        f"Project Gutenberg catalog subjects and shelves: "
+        f"{'; '.join(description_terms) or 'Christian religious literature'}."
+    )
+    score = strong_hits * 6 + term_hits * 2
+    work = {
+        "id": ebook_id,
+        "title": title,
+        "author": author,
+        "date": "Original publication date not stated in the Project Gutenberg catalog",
+        "translator": "Not separately identified in the Project Gutenberg catalog record",
+        "editor": "Not separately identified in the Project Gutenberg catalog record",
+        "source_edition": (
+            "Project Gutenberg English-language public-domain plain-text edition; "
+            "bibliographic details are retained where identified in the source file."
+        ),
+        "description": description,
+        "rights_notes": (
+            "Project Gutenberg identifies this eBook as public domain in the United States. "
+            "The source header and complete text are screened for scan/OCR provenance and quality."
+        ),
+    }
+    return score, work
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--inventory", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--max-candidates", type=int, default=450)
-    parser.add_argument("--workers", type=int, default=10)
+    parser.add_argument("--max-candidates", type=int, default=550)
     args = parser.parse_args()
 
     inventory_authors, inventory_titles = builder.load_inventory([args.inventory])
-    # Precompute identity keys once. The builder's conservative equivalence
-    # rule is full-name/token-order matching or surname + first initial.
+
+    # Precompute author-equivalence keys, matching the builder's conservative
+    # full-name / surname-plus-first-initial comparison without O(n*m) scans.
     full_author_keys: set[tuple[str, ...]] = set()
     surname_initial_keys: set[tuple[str, str]] = set()
     for known_name in inventory_authors:
@@ -127,108 +170,67 @@ def main() -> int:
                 return True
         return False
 
-    queries = [("topic", x) for x in TOPICS] + [("search", x) for x in SEARCHES]
-
-    by_id: dict[int, dict] = {}
-    failures: list[str] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(fetch_page, q) for q in queries]
-        for future in concurrent.futures.as_completed(futures):
-            page_books, error = future.result()
-            if error:
-                failures.append(error)
-            for book in page_books:
-                if book.get("id"):
-                    by_id.setdefault(int(book["id"]), book)
-
+    print(f"Downloading the official Gutenberg catalog feed: {CATALOG_URL}")
+    response = session().get(CATALOG_URL, timeout=(25, 180))
+    response.raise_for_status()
+    compressed = response.content
+    catalog_text = gzip.decompress(compressed).decode("utf-8-sig", errors="strict")
+    reader = csv.DictReader(io.StringIO(catalog_text))
+    all_rows = 0
+    text_rows = 0
+    matched = 0
     ranked: list[tuple[float, dict]] = []
-    for book in by_id.values():
-        if "en" not in (book.get("languages") or []):
+    seen_ids: set[int] = set()
+
+    for row in reader:
+        all_rows += 1
+        if (row.get("Type") or "").strip().casefold() != "text":
             continue
-        authors = book.get("authors") or []
-        if len(authors) != 1:
+        text_rows += 1
+        found = catalog_matches(row)
+        if not found:
             continue
-        author = (authors[0].get("name") or "").strip()
-        title = (book.get("title") or "").strip()
-        if not author or not title or author.casefold() in {"anonymous", "unknown", "various"}:
+        score, work = found
+        if work["id"] in seen_ids:
             continue
-        if known_author(author):
+        seen_ids.add(work["id"])
+        if known_author(work["author"]):
             continue
-        if builder.normalize_title(title) in inventory_titles:
+        if builder.normalize_title(work["title"]) in inventory_titles:
             continue
-        formats = book.get("formats") or {}
-        if not any(k.startswith("text/plain") and v and v.startswith("https://")
-                   for k, v in formats.items()):
-            continue
-        score = score_book(book)
-        if score is None:
-            continue
-        subjects = [str(v) for v in (book.get("subjects") or [])]
-        shelves = [str(v) for v in (book.get("bookshelves") or [])]
-        catalog_terms = "; ".join((subjects + shelves)[:10])
-        work = {
-            "id": int(book["id"]),
-            "title": title,
-            "author": author,
-            "date": "Original publication date not stated in the Project Gutenberg catalog record",
-            "translator": "Not separately identified in the Project Gutenberg catalog record",
-            "editor": "Not separately identified in the Project Gutenberg catalog record",
-            "source_edition": (
-                "Project Gutenberg English-language public-domain plain-text edition; "
-                "bibliographic details are retained where identified in the source file."
-            ),
-            "description": (
-                f"A Christian primary-source work by {author}. Catalog subjects and shelves: "
-                f"{catalog_terms or 'Christian religious literature'}."
-            ),
-            "rights_notes": (
-                "Project Gutenberg identifies this eBook as public domain in the United States. "
-                "The source transcription is accepted only after its source header and text "
-                "pass the Batch 027 scan/OCR and content-quality checks."
-            ),
-            "_score": score,
-            "_downloads": int(book.get("download_count") or 0),
-        }
+        matched += 1
         ranked.append((score, work))
 
-    ranked.sort(key=lambda pair: (pair[0], pair[1]["_downloads"]), reverse=True)
+    ranked.sort(key=lambda x: (x[0], len(x[1]["title"])), reverse=True)
+
+    # First choose a single work per new writer, then allow a second and third
+    # work only after breadth has been maximized.
     selected: list[dict] = []
-    seen_ids: set[int] = set()
     author_counts: dict[str, int] = {}
-    # Prefer a broad set of fresh writers first, then permit up to three works
-    # from an author only after the one-work pass is exhausted.
     for allowed_per_author in (1, 2, 3):
         for _score, work in ranked:
             if len(selected) >= args.max_candidates:
                 break
-            author_key = work["author"].casefold()
-            count = author_counts.get(author_key, 0)
-            if work["id"] in seen_ids or count >= allowed_per_author or count != allowed_per_author - 1:
+            key = work["author"].casefold()
+            count = author_counts.get(key, 0)
+            if count >= allowed_per_author or count != allowed_per_author - 1:
                 continue
             selected.append(work)
-            seen_ids.add(work["id"])
-            author_counts[author_key] = count + 1
+            author_counts[key] = count + 1
         if len(selected) >= args.max_candidates:
             break
 
-    for work in selected:
-        work.pop("_score", None)
-        work.pop("_downloads", None)
-
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(selected, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"GUTENDEX UNIQUE BOOKS: {len(by_id):,}")
-    print(f"NEW-AUTHOR CHRISTIAN PLAIN-TEXT CANDIDATES: {len(ranked):,}")
+    print(f"CATALOG ROWS: {all_rows:,}")
+    print(f"ENGLISH TEXT ROWS: {text_rows:,}")
+    print(f"NEW-AUTHOR CHRISTIAN WORKS AFTER INVENTORY SCREEN: {matched:,}")
     print(f"SELECTED CANDIDATES: {len(selected):,}")
-    print(f"DISTINCT AUTHORS: {len(author_counts):,}")
+    print(f"DISTINCT AUTHORS SELECTED: {len(author_counts):,}")
     for work in selected[:60]:
         print(f"CANDIDATE: #{work['id']} — {work['title']} | {work['author']}")
-    if failures:
-        print(f"QUERY FAILURES: {len(failures)}")
-        for item in failures[:20]:
-            print("QUERY WARNING: " + item)
-    if len(selected) < 220:
-        print("WARNING: Candidate pool is below the 220-book buffer for a 188-text target.")
+    if len(selected) < 250:
+        print("WARNING: Candidate pool is below the 250-book buffer for an 188-text target.")
     return 0
 
 if __name__ == "__main__":
