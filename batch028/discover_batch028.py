@@ -91,6 +91,8 @@ EXCLUDED_TITLE_PARTS = (
     "the development of religious liberty in connecticut",
     "the clergyman s hand book of law",
     "buried cities and bible countries",
+    "molly gavin s own cookbook",
+    "the church of st bunco",
 )
 
 BAD_TYPES = {"sound", "dataset", "image", "other"}
