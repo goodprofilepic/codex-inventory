@@ -412,9 +412,9 @@ def clean_prose(body: str) -> str:
     body = body.replace("â€™", "’").replace("â€œ", "“").replace("â€", "”")
     # Gutenberg's underscore and asterisk pairs are plain-text emphasis markup,
     # not part of the work's wording. Strip the wrappers for clean importer text.
-    body = re.sub(r"(?<!\\w)_{1,2}([^_\\n]+?)_{1,2}(?!\\w)", r"\\1", body)
+    body = re.sub(r"(?<!\w)_{1,2}([^_\n]+?)_{1,2}(?!\w)", r"\1", body)
     body = body.replace("_", "")
-    body = re.sub(r"(?<!\\w)\\*([^*\\n]+)\\*(?!\\w)", r"\\1", body)
+    body = re.sub(r"(?<!\w)\*([^*\n]+)\*(?!\w)", r"\1", body)
     body = re.sub(r" {2,}", " ", body)
     body = re.sub(r"\n{3,}", "\n\n", body)
     return body.strip()
@@ -493,13 +493,13 @@ def main() -> int:
             words = block_words(body)
             if body[:500].strip().casefold().startswith(("contents", "table of contents", "illustrations", "list of illustrations")):
                 raise ValueError("Opening text is still a contents/illustrations page")
-            if "\\ufffd" in body or "\\x00" in body:
+            if "\ufffd" in body or "\x00" in body:
                 raise ValueError("Text contains replacement or null characters")
             if "_" in body:
                 raise ValueError("Plain-text emphasis underscores remain after cleanup")
-            if re.search(r"(?im)^\\s*(?:start|end) of (?:the )?project gutenberg", body[:1200]):
+            if re.search(r"(?im)^\s*(?:start|end) of (?:the )?project gutenberg", body[:1200]):
                 raise ValueError("Gutenberg wrapper text remains at the opening")
-            odd = len(re.findall(r"[^\\w\\s.,;:!?…’‘“”\"'()\\[\\]{}—–\\-/]", body)) / max(1, len(body))
+            odd = len(re.findall(r"[^\w\s.,;:!?…’‘“”\"'()\[\]{}—–\-/]", body)) / max(1, len(body))
             if odd > 0.012:
                 raise ValueError(f"Suspicious punctuation/encoding ratio ({odd:.2%}); possible OCR damage")
             if words < args.minimum_words:
