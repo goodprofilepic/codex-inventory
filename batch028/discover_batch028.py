@@ -40,6 +40,45 @@ TERMS = (
     "confession", "catechism", "homiletic", "devotion",
 )
 FICTION = ("fiction", "novel", "short stories", "juvenile fiction", "romance fiction")
+
+# Keep the Reading Room centered on Christian primary sources. These catalog
+# matches are clearly secular/anti-Christian, non-Christian religious works,
+# or general subjects rather than Christian writings.
+EXCLUDED_AUTHORS = {
+    "bernard shaw", "kersey graves", "annie besant", "edward carpenter",
+    "arthur lillie", "jules michelet", "h g wells",
+    "mikhail aleksandrovich bakunin", "t w doane", "george jones",
+    "benjamin offen", "allan fea", "g w foote", "george w foote",
+    "edward b aveling", "john addington symonds", "isaac landman",
+    "thomas inman", "elizabeth cady stanton", "john e remsburg",
+    "william denton", "george foot moore",
+}
+EXCLUDED_TITLE_PARTS = (
+    "lux mundi", # already represented in an earlier Reading Room batch
+    "world's sixteen crucified saviors",
+    "christianity: its evidences, its origin, its morality, its history",
+    "pagan and christian creeds",
+    "priests, women, and families",
+    "god, the invisible king",
+    "god and the state",
+    "history of ancient america",
+    "bible myths and their parallels",
+    "a legacy to the friends of free discussion",
+    "secret chambers and hiding places",
+    "the history of the popes",
+    "the standard oratorios",
+    "the gospel of evolution",
+    "renaissance in italy",
+    "the religion of ancient palestine",
+    "observations on the state of religion and literature in spain",
+    "the bible: i. authenticity",
+    "ancient faiths and modern",
+    "the woman's bible",
+    "stories of the prophets (before the exile)",
+    "bell's cathedrals",
+    "the fool: a play in four acts",
+)
+
 BAD_TYPES = {"sound", "dataset", "image", "other"}
 
 def session() -> requests.Session:
@@ -88,6 +127,12 @@ def catalog_matches(row: dict) -> tuple[float, dict] | None:
     if len(people) != 1:
         return None
     author = people[0]
+    author_key = re.sub(r"[^a-z0-9]+", " ", author.casefold()).strip()
+    title_key = re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
+    if author_key in {re.sub(r"[^a-z0-9]+", " ", x.casefold()).strip() for x in EXCLUDED_AUTHORS}:
+        return None
+    if any(term in title_key for term in EXCLUDED_TITLE_PARTS):
+        return None
 
     subjects = [x.strip() for x in (row.get("Subjects") or "").split(";") if x.strip()]
     shelves = [x.strip() for x in (row.get("Bookshelves") or "").split(";") if x.strip()]
