@@ -3,7 +3,6 @@ name: Prepare Scriptorium 200-Work Reading Room Batch
 on:
   push:
     branches:
-      - main
       - codex/patristic-first-batch
   workflow_dispatch:
 
