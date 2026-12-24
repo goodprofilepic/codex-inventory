@@ -28,25 +28,10 @@ jobs:
       - name: Install downloader dependencies
         run: python -m pip install --disable-pip-version-check requests
 
-      - name: Download the current Reading Room inventories
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --location --retry 5 --retry-all-errors \
-            'https://raw.githubusercontent.com/goodprofilepic/screenshot-exact/main/query-results-export-2026-12-12_01-15-48.csv' \
-            -o /tmp/reading-room-dec12.csv
-          curl --fail --location --retry 5 --retry-all-errors \
-            'https://raw.githubusercontent.com/goodprofilepic/screenshot-exact/main/reading-room-inventory-latest-2026-12-16.csv' \
-            -o /tmp/reading-room-dec16.csv
-          test -s /tmp/reading-room-dec12.csv
-          test -s /tmp/reading-room-dec16.csv
-
       - name: Retrieve, clean, deduplicate, and validate actual Gutenberg texts
         run: |
           python scripts/build_gutenberg_batch022.py \
-            --work-list batch022/works.json \
-            --inventory /tmp/reading-room-dec12.csv \
-            --inventory /tmp/reading-room-dec16.csv \
+            --work-list batch022/works-screened.json \
             --minimum-words 1200 \
             --out build/Scriptorium_Gutenberg_Batch_022.zip
 
