@@ -198,74 +198,190 @@ def extract_gutenberg_body(raw: str) -> str:
     text = re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z])", "", text)
     lines = [re.sub(r"[ \t]+$", "", line) for line in text.split("\n")]
 
-    # Remove obvious isolated page numbers, while preserving numbered sections.
-    cleaned_lines = []
-    for i, line in enumerate(lines):
-        if re.fullmatch(r"\s*\d{1,4}\s*", line):
-            prev_blank = i == 0 or not lines[i - 1].strip()
-            next_blank = i == len(lines) - 1 or not lines[i + 1].strip()
-            if prev_blank or next_blank:
+    def is_noise(line: str) -> bool:
+        s = line.strip().casefold()
+        if not s:
+            return False
+        noise = (
+            "project gutenberg", "www.gutenberg.org", "produced by",
+            "transcribed by", "transcribed from", "ebook", "e-book",
+            "distributed proofreading", "proofreading team",
+            "this ebook is for the use of", "all rights reserved",
+            "license included with this ebook", "updated editions will replace",
+        )
+        return any(x in s for x in noise)
+
+    def is_page_line(line: str) -> bool:
+        s = re.sub(r"\s+", " ", line.strip())
+        if not s:
+            return False
+        if re.fullmatch(r"(?:PAGE|PAGES|PLATE|ILLUSTRATION)\.?", s, re.I):
+            return True
+        if re.fullmatch(r"\d{1,5}", s):
+            return True
+        if re.fullmatch(r"[.\-_*·•\s]{3,}\d{1,5}", s):
+            return True
+        if len(s) <= 120 and re.search(r"(?:\.{2,}|·{2,}|—{2,})\s*\d{1,5}$", s):
+            return True
+        if len(s) <= 100 and re.search(r"\s+\d{1,4}$", s) and len(s.split()) <= 12:
+            return True
+        return False
+
+    def is_heading(line: str) -> bool:
+        s = re.sub(r"\s+", " ", line.strip()).strip(" .—-")
+        if not s or len(s) > 140 or len(re.findall(r"\b[\w’'-]+\b", s)) > 18:
+            return False
+        if re.match(
+            r"^(?:PREFATORY NOTE|PREFACE|PREFATORY|INTRODUCTION|FOREWORD|"
+            r"ADVERTISEMENT|DEDICATION|TO THE READER|PROLOGUE|PRELUDE|"
+            r"CHAPTER\b|BOOK\b|PART\b|SERMON\b|LETTER\b|DISCOURSE\b|"
+            r"SECTION\b|TRACT\b|VOLUME\b|LECTURE\b|THE FIRST CHAPTER\b|"
+            r"THE FIRST BOOK\b|THE FIRST SERMON\b)",
+            s, re.I
+        ):
+            return True
+        # Gutenberg title-page and contents headings are often all capitals.
+        return s.isupper() and 1 <= len(s.split()) <= 14
+
+    def has_prose_after(index: int, limit: int) -> bool:
+        """Reject contents entries by requiring an actual prose paragraph after a heading."""
+        collected = []
+        paragraphs_seen = 0
+        j = index + 1
+        current = []
+        while j < limit and paragraphs_seen < 6 and sum(map(len, collected)) < 900:
+            line = lines[j].strip()
+            j += 1
+            if not line:
+                if current:
+                    collected.append(" ".join(current))
+                    current = []
+                    paragraphs_seen += 1
                 continue
-        cleaned_lines.append(line)
-    text = "\n".join(cleaned_lines)
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+            if is_noise(line):
+                continue
+            if is_page_line(line):
+                # A PAGE marker or a page number immediately after an entry is a ToC cue.
+                if not collected and not current:
+                    return False
+                continue
+            if len(line) <= 100 and is_heading(line) and not current:
+                # Subheadings can precede prose, but stop after too many title-like lines.
+                current.append(line)
+                continue
+            if re.fullmatch(r"[\W\d_]{1,20}", line):
+                continue
+            current.append(line)
+            if len(" ".join(current)) > 1000:
+                collected.append(" ".join(current))
+                current = []
+                paragraphs_seen += 1
+        if current:
+            collected.append(" ".join(current))
+        prose = " ".join(collected)
+        words = len(re.findall(r"\b[\w’'-]+\b", prose))
+        long_lines = sum(1 for item in collected if len(item) >= 70)
+        return len(prose) >= 180 and words >= 28 and long_lines >= 1
 
-    # Prefer the first substantial prose paragraph after the contents page(s).
-    # This retains an immediately preceding Preface/Introduction/Chapter heading.
-    blocks = [re.sub(r"[ \t]*\n[ \t]*", " ", b).strip()
-              for b in re.split(r"\n\s*\n", text)]
-    blocks = [b for b in blocks if b]
-    if not blocks:
-        raise ValueError("No body text remains after Gutenberg wrapper removal")
+    def find_heading(start_at: int, stop_at: int) -> int | None:
+        for i in range(max(0, start_at), min(stop_at, len(lines))):
+            line = lines[i].strip()
+            if not line or is_noise(line) or is_page_line(line):
+                continue
+            if is_heading(line) and line.casefold().strip(" .") not in {
+                "contents", "table of contents", "illustrations", "list of illustrations"
+            } and has_prose_after(i, stop_at):
+                return i
+        return None
 
-    contents_positions = [
-        i for i, b in enumerate(blocks[:60])
-        if re.fullmatch(r"(?:TABLE OF )?CONTENTS\.?", b.strip(), re.I)
-    ]
-    search_from = contents_positions[-1] + 1 if contents_positions else 0
+    def find_first_prose(start_at: int, stop_at: int) -> int | None:
+        i = max(0, start_at)
+        while i < min(stop_at, len(lines)):
+            line = lines[i].strip()
+            if not line or is_noise(line) or is_page_line(line):
+                i += 1
+                continue
+            if is_heading(line):
+                i += 1
+                continue
+            # Look for a normal narrative paragraph. Skip title-page and contents fragments.
+            paragraph = []
+            j = i
+            while j < min(stop_at, len(lines)) and lines[j].strip() and len(paragraph) < 12:
+                candidate = lines[j].strip()
+                if is_noise(candidate) or is_page_line(candidate):
+                    break
+                paragraph.append(candidate)
+                j += 1
+            joined = " ".join(paragraph)
+            words = len(re.findall(r"\b[\w’'-]+\b", joined))
+            if len(joined) >= 220 and words >= 35 and any(len(x) >= 55 for x in paragraph):
+                return i
+            i = max(i + 1, j + 1)
+        return None
 
-    body_start = None
-    for i in range(search_from, len(blocks)):
-        b = blocks[i]
-        if boilerplate(b):
-            continue
-        words = block_words(b)
-        if len(b) >= 130 and words >= 22:
-            body_start = i
+    # Find early contents headings and bypass them rather than treating their entries as prose.
+    contents_match = None
+    for i, line in enumerate(lines[:max(80, int(len(lines) * 0.35))]):
+        s = re.sub(r"\s+", " ", line.strip()).strip(" .—-")
+        if re.fullmatch(
+            r"(?:(?:TABLE|GENERAL|BRIEF)\s+OF\s+)?CONTENTS(?:\s+(?:VOLUME|VOL\.?|BOOK|PART)\s+[IVXLCDM0-9]+)?",
+            s, re.I
+        ):
+            contents_match = i
             break
 
-    if body_start is None:
-        # Some short sermons begin with a Bible quotation and then the sermon.
-        # Use the first substantial block, but never include the Gutenberg title page.
-        for i, b in enumerate(blocks):
-            if not boilerplate(b) and len(b) >= 95 and block_words(b) >= 16:
-                body_start = i
-                break
+    body_parts = []
+    if contents_match is not None:
+        # Keep a genuine preface/intro that occurs before the contents.
+        before = find_heading(0, contents_match)
+        if before is None:
+            before = find_first_prose(0, contents_match)
 
-    if body_start is None:
-        raise ValueError("Could not identify the start of the actual book text")
+        # Skip all the contents entries and find the first real section after them.
+        after = find_heading(contents_match + 1, len(lines))
+        if after is None:
+            after = find_first_prose(contents_match + 1, len(lines))
 
-    # Retain a nearby section heading immediately before the first body paragraph.
-    if body_start > 0 and is_heading(blocks[body_start - 1]):
-        body_start -= 1
+        if before is not None:
+            prefix = "\n".join(lines[before:contents_match]).strip()
+            if prefix:
+                body_parts.append(prefix)
+        if after is not None:
+            suffix = "\n".join(lines[after:]).strip()
+            if suffix:
+                body_parts.append(suffix)
+        if not body_parts:
+            raise ValueError("Could not distinguish actual prose from the opening contents/title matter")
+    else:
+        first = find_heading(0, len(lines))
+        if first is None:
+            first = find_first_prose(0, len(lines))
+        if first is None:
+            raise ValueError("Could not identify the start of the actual book text")
+        body_parts.append("\n".join(lines[first:]).strip())
 
-    body_blocks = blocks[body_start:]
-    body_blocks = [b for b in body_blocks if not boilerplate(b)]
+    body = "\n\n".join(body_parts)
+    blocks = [re.sub(r"[ \t]*\n[ \t]*", " ", b).strip()
+              for b in re.split(r"\n\s*\n", body)]
+    blocks = [b for b in blocks if b and not is_noise(b)]
+    body = "\n\n".join(blocks)
 
-    # Drop a terminal index only when it is clearly a back-of-book index.
+    # Remove a terminal back-of-book index only when it is clearly an index.
+    body_blocks = body.split("\n\n")
     index_positions = [
         i for i, b in enumerate(body_blocks)
-        if i > max(8, int(len(body_blocks) * 0.75))
+        if i > max(8, int(len(body_blocks) * 0.82))
         and re.fullmatch(r"(?:GENERAL )?INDEX\.?", b.strip(), re.I)
     ]
     if index_positions:
         body_blocks = body_blocks[:index_positions[-1]]
-
-    # Remove leftover web/eBook notices and isolated production lines.
     body = "\n\n".join(body_blocks)
     body = re.sub(r"(?im)^\s*(?:www\.)?gutenberg\.org\S*\s*$", "", body)
-    body = re.sub(r"(?im)^\s*(?:produced by|transcribed by)\s+.{0,120}$", "", body)
+    body = re.sub(r"(?im)^\s*(?:produced by|transcribed by|transcribed from)\s+.{0,180}$", "", body)
     body = re.sub(r"\n{3,}", "\n\n", body).strip()
+    if len(body) < 3000:
+        raise ValueError(f"Body appears too short after front-matter cleanup ({len(body)} characters)")
     return body
 
 def clean_prose(body: str) -> str:
