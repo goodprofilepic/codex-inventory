@@ -217,6 +217,8 @@ def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
             "project gutenberg", "www.gutenberg.org", "produced by",
             "transcribed by", "transcribed from", "ebook", "e-book",
             "distributed proofreading", "proofreading team",
+            "publisher's catalogue", "publisher's catalog", "catalogue of books",
+            "books by the same author", "list of works by", "also by the author",
             "this ebook is for the use of", "all rights reserved",
             "license included with this ebook", "updated editions will replace",
         )
@@ -244,7 +246,7 @@ def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
             return False
         if re.match(
             r"^(?:PREFATORY NOTE|PREFACE|PREFATORY|INTRODUCTION|FOREWORD|"
-            r"ADVERTISEMENT|DEDICATION|TO THE READER|PROLOGUE|PRELUDE|"
+            r"DEDICATION|TO THE READER|PROLOGUE|PRELUDE|"
             r"CHAPTER\b|BOOK\b|PART\b|SERMON\b|LETTER\b|DISCOURSE\b|"
             r"SECTION\b|TRACT\b|VOLUME\b|LECTURE\b|THE FIRST CHAPTER\b|"
             r"THE FIRST BOOK\b|THE FIRST SERMON\b)",
