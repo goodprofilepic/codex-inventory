@@ -89,5 +89,46 @@
     "date": "1899",
     "source_edition": "Project Gutenberg transcription produced by Carl D. DuBois.",
     "description": "A biography of George Müller emphasizing his conversion, orphanage ministry, trust in divine provision, and lifelong witness to answered prayer."
+  },
+  {
+    "id": 15379,
+    "title": "Robert Moffat, the Missionary Hero of Kuruman",
+    "author": "David J. Deane",
+    "date": "Early twentieth century",
+    "source_edition": "Project Gutenberg transcription produced by Juliet Sutherland, Chuck Greif, and the Online Distributed Proofreading Team.",
+    "description": "A biography of Scottish missionary Robert Moffat, recounting his call to mission work, decades of service in southern Africa, and influence on Protestant missions."
+  },
+  {
+    "id": 7343,
+    "title": "The Church and the Empire: An Outline of the History of the Church from A.D. 1003 to A.D. 1304",
+    "author": "D. J. Medley",
+    "date": "Early twentieth century",
+    "source_edition": "Project Gutenberg transcription produced by David King, Charles Franks, and the Online Distributed Proofreading Team.",
+    "description": "A historical study of the medieval Church and its conflict and cooperation with secular rulers during the period from the eleventh to the fourteenth century."
+  },
+  {
+    "id": 22366,
+    "title": "The Church and the Barbarians: An Outline of the History of the Church from A.D. 461 to A.D. 1003",
+    "author": "William Holden Hutton",
+    "date": "1907",
+    "source_edition": "Project Gutenberg transcription produced by Al Haines.",
+    "description": "A survey of the Church's history in the early medieval period, examining missions, kingdoms, monasticism, and the conversion of European peoples."
+  },
+  {
+    "id": 38544,
+    "title": "Life of Luther: With Several Introductory and Concluding Chapters from General Church History",
+    "author": "Gustav A. Just",
+    "date": "Early twentieth century; English translation",
+    "translator": "F. W. Herzberger and Martin Samuel Sommer",
+    "source_edition": "Project Gutenberg transcription produced by Chuck Greif, Iris Schimandle, Peter Vachuska, and the Online Distributed Proofreading Team.",
+    "description": "A biography of Martin Luther set within a broader narrative of church history, presenting the Reformation leader's life, theology, and historical setting."
+  },
+  {
+    "id": 74266,
+    "title": "The History of Germain Street Baptist Church, St. John, N.B., for Its First One Hundred Years, 1810–1910",
+    "author": "Thomas D. Denham",
+    "date": "1910",
+    "source_edition": "St. John: Saint John Globe Publishing Company, 1910; Project Gutenberg transcription credited to the George A. Rawlyk Library, Crandall University.",
+    "description": "A centennial history of Germain Street Baptist Church in Saint John, New Brunswick, preserving a local record of Baptist ministry, congregational life, and church development."
   }
 ]
