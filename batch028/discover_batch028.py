@@ -51,7 +51,9 @@ EXCLUDED_AUTHORS = {
     "benjamin offen", "allan fea", "g w foote", "george w foote",
     "edward b aveling", "john addington symonds", "isaac landman",
     "thomas inman", "elizabeth cady stanton", "john e remsburg",
-    "william denton", "george foot moore",
+    "william denton", "george foot moore", "john lothrop motley",
+    "brooks adams", "julius wellhausen", "r j creswell", "john alberger",
+    "1836 1912 atticus",
 }
 EXCLUDED_TITLE_PARTS = (
     "lux mundi", # already represented in an earlier Reading Room batch
@@ -79,6 +81,16 @@ EXCLUDED_TITLE_PARTS = (
     "stories of the prophets (before the exile)",
     "bell's cathedrals",
     "the fool: a play in four acts",
+    "islam",
+    "our churches and chapels",
+    "monks popes and their political intrigues",
+    "among the sioux",
+    "the rise of the dutch republic",
+    "prolegomena to the history of israel",
+    "the emancipation of massachusetts",
+    "the development of religious liberty in connecticut",
+    "the clergyman s hand book of law",
+    "buried cities and bible countries",
 )
 
 BAD_TYPES = {"sound", "dataset", "image", "other"}
