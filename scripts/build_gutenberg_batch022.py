@@ -317,7 +317,7 @@ def header(work: dict, source_url: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-list", required=True, type=Path)
-    parser.add_argument("--inventory", action="append", required=True, type=Path)
+    parser.add_argument("--inventory", action="append", default=[], type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--minimum-words", type=int, default=1200)
     args = parser.parse_args()
