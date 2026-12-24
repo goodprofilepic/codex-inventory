@@ -20,20 +20,17 @@ import build_gutenberg_batch025 as builder
 
 TOPICS = [
     "Christianity", "Christian theology", "church history", "Christian missions",
-    "missionaries", "sermons", "Bible", "biblical commentary", "Christian biography",
-    "Christian life", "Catholic Church", "Protestantism", "Methodism", "Baptists",
+    "missionaries", "sermons", "Bible", "Christian biography", "Christian life",
+    "Catholic Church", "Protestantism", "Methodism", "Baptists",
     "Presbyterian Church", "Quakers", "Christian ethics", "Christian devotion",
-    "religious education", "Christian apologetics", "church fathers", "Christian worship",
 ]
 SEARCHES = [
     "Christian doctrine", "Christian missions", "history of the Christian church",
     "Christian devotional", "sermons Christianity", "Christian biography",
     "biblical commentary", "Christian apologetics", "Christian spirituality",
     "history of the Church", "Christian theology", "Christian ethics",
-    "Catholic sermons", "Protestant sermons", "Methodist sermons",
-    "Baptist sermons", "missionary biography", "Christian prayer",
-    "Christian evidences", "church fathers Christianity", "Bible exposition",
-    "life of Christ Christian", "Christian history",
+    "missionary biography", "Christian prayer", "Christian evidences",
+    "church fathers Christianity", "Bible exposition",
 ]
 TERMS = (
     "christian", "christ", "jesus", "church", "theolog", "religio", "bible",
@@ -106,6 +103,30 @@ def main() -> int:
     args = parser.parse_args()
 
     inventory_authors, inventory_titles = builder.load_inventory([args.inventory])
+    # Precompute identity keys once. The builder's conservative equivalence
+    # rule is full-name/token-order matching or surname + first initial.
+    full_author_keys: set[tuple[str, ...]] = set()
+    surname_initial_keys: set[tuple[str, str]] = set()
+    for known_name in inventory_authors:
+        for person in builder.person_candidates(known_name):
+            parts = builder.name_parts(person)
+            if parts:
+                full_author_keys.add(tuple(parts))
+                full_author_keys.add(tuple(sorted(parts)))
+            surname, initial = builder.identity(person)
+            if surname and initial:
+                surname_initial_keys.add((surname, initial))
+
+    def known_author(name: str) -> bool:
+        for person in builder.person_candidates(name):
+            parts = builder.name_parts(person)
+            if parts and (tuple(parts) in full_author_keys or tuple(sorted(parts)) in full_author_keys):
+                return True
+            surname, initial = builder.identity(person)
+            if surname and initial and (surname, initial) in surname_initial_keys:
+                return True
+        return False
+
     queries = [("topic", x) for x in TOPICS] + [("search", x) for x in SEARCHES]
 
     by_id: dict[int, dict] = {}
@@ -131,7 +152,7 @@ def main() -> int:
         title = (book.get("title") or "").strip()
         if not author or not title or author.casefold() in {"anonymous", "unknown", "various"}:
             continue
-        if builder.author_is_in_inventory(author, inventory_authors):
+        if known_author(author):
             continue
         if builder.normalize_title(title) in inventory_titles:
             continue
