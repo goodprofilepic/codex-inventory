@@ -241,8 +241,8 @@ def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
         return False
 
     def is_heading(line: str) -> bool:
-        s = re.sub(r"\\s+", " ", line.strip()).strip(" .—-")
-        if not s or len(s) > 140 or len(re.findall(r"\\b[\\w’'-]+\\b", s)) > 18:
+        s = re.sub(r"\s+", " ", line.strip()).strip(" .—-")
+        if not s or len(s) > 140 or len(re.findall(r"\b[\w’'-]+\b", s)) > 18:
             return False
         simple = {
             "PREFACE", "PREFACE BY THE EDITOR", "PREFACE BY THE AUTHOR",
@@ -257,8 +257,8 @@ def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
         # "chapter" at the start of an ordinary sentence are not headings.
         if re.fullmatch(
             r"(?:CHAPTER|BOOK|PART|SERIES|VOLUME|LECTURE|SERMON|"
-            r"DISCOURSE|SECTION|TRACT|LETTER)\\s+"
-            r"(?:[IVXLCDM]+|[0-9]+)(?:\\s*[-.:—–].{0,100})?",
+            r"DISCOURSE|SECTION|TRACT|LETTER)\s+"
+            r"(?:[IVXLCDM]+|[0-9]+)(?:\s*[-.:—–].{0,100})?",
             s, re.I
         ):
             return True
