@@ -178,7 +178,7 @@ def boilerplate(block: str) -> bool:
     )
     return any(x in s for x in bad)
 
-def extract_gutenberg_body(raw: str) -> str:
+def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
     start = re.search(
         r"\*{3}\s*START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK\b.*?\*{3}",
         raw, re.I | re.S
@@ -192,6 +192,17 @@ def extract_gutenberg_body(raw: str) -> str:
     end = end_matches[-1]
     if end.start() <= start.end():
         raise ValueError("Invalid Gutenberg delimiter order")
+
+    source_header = raw[:start.start()].casefold()
+    scan_markers = (
+        "this file was produced from images",
+        "produced from images generously made available",
+        "scanned by ",
+        "scanned from images",
+        "text created from scanned images",
+    )
+    if any(marker in source_header for marker in scan_markers):
+        raise ValueError("Rejected source explicitly identifies image-scanned/OCR production")
 
     text = raw[start.end():end.start()].replace("\r\n", "\n").replace("\r", "\n")
     text = text.replace("\x0c", "\n\n")
@@ -240,8 +251,9 @@ def extract_gutenberg_body(raw: str) -> str:
             s, re.I
         ):
             return True
-        # Gutenberg title-page and contents headings are often all capitals.
-        return s.isupper() and 1 <= len(s.split()) <= 14
+        # All-caps title pages are not book openings; only recognized structural
+        # headings may be used as automatic starts.
+        return False
 
     def has_prose_after(index: int, limit: int) -> bool:
         """Reject contents entries by requiring an actual prose paragraph after a heading."""
@@ -315,7 +327,7 @@ def extract_gutenberg_body(raw: str) -> str:
                 j += 1
             joined = " ".join(paragraph)
             words = len(re.findall(r"\b[\w’'-]+\b", joined))
-            if len(joined) >= 220 and words >= 35 and any(len(x) >= 55 for x in paragraph):
+            if len(joined) >= 250 and words >= 40 and any(len(x) >= 55 for x in paragraph):
                 return i
             i = max(i + 1, j + 1)
         return None
@@ -398,6 +410,11 @@ def clean_prose(body: str) -> str:
             output.append(" ".join(lines))
     body = "\n\n".join(output)
     body = body.replace("â€™", "’").replace("â€œ", "“").replace("â€", "”")
+    # Gutenberg's underscore and asterisk pairs are plain-text emphasis markup,
+    # not part of the work's wording. Strip the wrappers for clean importer text.
+    body = re.sub(r"(?<!\\w)_{1,2}([^_\\n]+?)_{1,2}(?!\\w)", r"\\1", body)
+    body = body.replace("_", "")
+    body = re.sub(r"(?<!\\w)\\*([^*\\n]+)\\*(?!\\w)", r"\\1", body)
     body = re.sub(r" {2,}", " ", body)
     body = re.sub(r"\n{3,}", "\n\n", body)
     return body.strip()
@@ -472,8 +489,19 @@ def main() -> int:
         print(f"[{index}/{len(eligible)}] Fetching #{work['id']} — {work['title']} ({work['author']})")
         try:
             raw, source_url = download_text(session, int(work["id"]))
-            body = clean_prose(extract_gutenberg_body(raw))
+            body = clean_prose(extract_gutenberg_body(raw, work))
             words = block_words(body)
+            if body[:500].strip().casefold().startswith(("contents", "table of contents", "illustrations", "list of illustrations")):
+                raise ValueError("Opening text is still a contents/illustrations page")
+            if "\\ufffd" in body or "\\x00" in body:
+                raise ValueError("Text contains replacement or null characters")
+            if "_" in body:
+                raise ValueError("Plain-text emphasis underscores remain after cleanup")
+            if re.search(r"(?im)^\\s*(?:start|end) of (?:the )?project gutenberg", body[:1200]):
+                raise ValueError("Gutenberg wrapper text remains at the opening")
+            odd = len(re.findall(r"[^\\w\\s.,;:!?…’‘“”\"'()\\[\\]{}—–\\-/]", body)) / max(1, len(body))
+            if odd > 0.012:
+                raise ValueError(f"Suspicious punctuation/encoding ratio ({odd:.2%}); possible OCR damage")
             if words < args.minimum_words:
                 raise ValueError(f"only {words:,} body words; minimum is {args.minimum_words:,}")
             # Never accept text with a Gutenberg wrapper still embedded in the body.
