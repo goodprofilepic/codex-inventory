@@ -1,0 +1,1 @@
+Rebuild Batch 028 from the updated strict content filter, keeping the 188-text cap.
