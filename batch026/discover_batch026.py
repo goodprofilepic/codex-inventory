@@ -20,16 +20,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build_gutenberg_batch025 as builder
 
 TOPICS = [
-    "Christianity", "theology", "church history", "missions", "missionaries",
-    "sermons", "Bible", "Christian biography", "Christian life",
-    "Catholic Church", "Protestantism", "Methodism", "Baptists",
-    "Presbyterian Church", "Quakers", "Christian ethics",
+    "Christianity", "theology", "church history", "missions",
+    "sermons", "Bible", "Catholic Church", "Methodism",
 ]
 SEARCHES = [
-    "Christian doctrine", "Christian missions", "church history",
-    "Christian devotional", "sermons Christianity", "Christian biography",
-    "biblical commentary", "Christian apologetics", "Christian spirituality",
-    "history of the Church", "Christian theology",
+    "Christian doctrine", "Christian missions", "church history Christianity",
+    "Christian devotional", "sermons Christian", "Christian biography",
+    "biblical commentary", "Christian theology",
 ]
 TERMS = (
     "christian", "christ", "jesus", "church", "theolog", "religio",
@@ -44,7 +41,7 @@ FICTION_MARKERS = ("fiction", "novel", "short stories", "juvenile fiction")
 
 def get_session():
     s = requests.Session()
-    retry = Retry(total=5, connect=5, read=5, backoff_factor=0.8,
+    retry = Retry(total=2, connect=2, read=2, backoff_factor=0.5,
                   status_forcelist=(429, 500, 502, 503, 504),
                   allowed_methods=frozenset(["GET"]))
     s.mount("https://", HTTPAdapter(max_retries=retry, pool_connections=8, pool_maxsize=8))
@@ -54,16 +51,16 @@ def get_session():
 def fetch_query(session, params, seen, failures):
     url = "https://gutendex.com/books/"
     page = 0
-    while url and page < 5:
+    while url and page < 3:
         page += 1
         try:
-            response = session.get(url, params=params if page == 1 else None, timeout=(20, 60))
+            response = session.get(url, params=params if page == 1 else None, timeout=(10, 30))
             response.raise_for_status()
             payload = response.json()
             for book in payload.get("results", []):
                 seen.setdefault(book.get("id"), book)
             url = payload.get("next")
-            time.sleep(0.12)
+            time.sleep(0.18)
         except Exception as exc:
             failures.append(f"{params}: {type(exc).__name__}: {exc}")
             break
