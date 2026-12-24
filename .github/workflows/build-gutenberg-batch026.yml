@@ -1,0 +1,52 @@
+name: Build Scriptorium Gutenberg Batch 026
+
+on:
+  push:
+    branches:
+      - batch026-gutenberg
+    paths:
+      - 'batch026/**'
+      - '.github/workflows/build-gutenberg-batch026.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-batch-026:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Check out the catalog baseline and builder
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install downloader dependencies
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Discover new-author Christian works
+        run: |
+          python batch026/discover_batch026.py \
+            --inventory batch025/inventory.csv \
+            --max-candidates 280 \
+            --out batch026/works-screened.json
+
+      - name: Retrieve, clean, deduplicate, and validate Gutenberg texts
+        run: |
+          python scripts/build_gutenberg_batch025.py \
+            --work-list batch026/works-screened.json \
+            --inventory batch025/inventory.csv \
+            --minimum-words 600 \
+            --out build/Scriptorium_Gutenberg_Batch_026.zip
+
+      - name: Upload the finished ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scriptorium_Gutenberg_Batch_026
+          path: build/Scriptorium_Gutenberg_Batch_026.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
