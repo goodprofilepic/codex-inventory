@@ -31,8 +31,7 @@ jobs:
         run: |
           python batch027/discover_batch027.py \
             --inventory batch027/inventory.csv \
-            --max-candidates 450 \
-            --workers 10 \
+            --max-candidates 550 \
             --out batch027/works-screened.json
 
       - name: Retrieve, deduplicate, clean, and validate complete texts
@@ -41,6 +40,7 @@ jobs:
             --work-list batch027/works-screened.json \
             --inventory batch027/inventory.csv \
             --minimum-words 600 \
+            --max-accepted 188 \
             --out build/Scriptorium_Gutenberg_Batch_027.zip
 
       - name: Upload the finished ZIP
