@@ -241,21 +241,28 @@ def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
         return False
 
     def is_heading(line: str) -> bool:
-        s = re.sub(r"\s+", " ", line.strip()).strip(" .—-")
-        if not s or len(s) > 140 or len(re.findall(r"\b[\w’'-]+\b", s)) > 18:
+        s = re.sub(r"\\s+", " ", line.strip()).strip(" .—-")
+        if not s or len(s) > 140 or len(re.findall(r"\\b[\\w’'-]+\\b", s)) > 18:
             return False
-        if re.match(
-            r"^(?:PREFATORY NOTE|PREFACE|PREFATORY|INTRODUCTION|FOREWORD|"
-            r"DEDICATION|TO THE READER|PROLOGUE|PRELUDE|"
-            r"CHAPTER\b|BOOK\b|PART\b|SERMON\b|LETTER\b|DISCOURSE\b|"
-            r"SECTION\b|TRACT\b|VOLUME\b|LECTURE\b|THE FIRST CHAPTER\b|"
-            r"THE FIRST BOOK\b|THE FIRST SERMON\b)",
+        simple = {
+            "PREFACE", "PREFACE BY THE EDITOR", "PREFACE BY THE AUTHOR",
+            "PREFATORY NOTE", "PREFATORY REMARKS", "PREFATORY",
+            "INTRODUCTION", "FOREWORD", "DEDICATION", "TO THE READER",
+            "PROLOGUE", "PRELUDE", "THE FIRST CHAPTER", "THE FIRST BOOK",
+            "THE FIRST SERMON",
+        }
+        if s.upper() in simple:
+            return True
+        # Require a real section marker and number: words like "part" or
+        # "chapter" at the start of an ordinary sentence are not headings.
+        if re.fullmatch(
+            r"(?:CHAPTER|BOOK|PART|SERIES|VOLUME|LECTURE|SERMON|"
+            r"DISCOURSE|SECTION|TRACT|LETTER)\\s+"
+            r"(?:[IVXLCDM]+|[0-9]+)(?:\\s*[-.:—–].{0,100})?",
             s, re.I
         ):
             return True
-        # All-caps title pages are not book openings; only recognized structural
-        # headings may be used as automatic starts.
-        return False
+        return s.isupper() and 1 <= len(s.split()) <= 14
 
     def has_prose_after(index: int, limit: int) -> bool:
         """Reject contents entries by requiring an actual prose paragraph after a heading."""
@@ -280,9 +287,9 @@ def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
                     return False
                 continue
             if len(line) <= 100 and is_heading(line) and not current:
-                # Subheadings can precede prose, but stop after too many title-like lines.
-                current.append(line)
-                continue
+                # A second heading before any prose means this is a contents
+                # entry, not the beginning of a real section.
+                return False
             if re.fullmatch(r"[\W\d_]{1,20}", line):
                 continue
             current.append(line)
