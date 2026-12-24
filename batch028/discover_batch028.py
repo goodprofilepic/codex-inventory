@@ -74,6 +74,8 @@ EXCLUDED_TITLE_PARTS = (
     "the bible: i. authenticity",
     "ancient faiths and modern",
     "the woman's bible",
+    "usefulness of christianity in war",
+    "essay on the antient and modern state of ireland",
     "stories of the prophets (before the exile)",
     "bell's cathedrals",
     "the fool: a play in four acts",
@@ -131,7 +133,11 @@ def catalog_matches(row: dict) -> tuple[float, dict] | None:
     title_key = re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
     if author_key in {re.sub(r"[^a-z0-9]+", " ", x.casefold()).strip() for x in EXCLUDED_AUTHORS}:
         return None
-    if any(term in title_key for term in EXCLUDED_TITLE_PARTS):
+    excluded_title_keys = (
+        re.sub(r"[^a-z0-9]+", " ", term.casefold()).strip()
+        for term in EXCLUDED_TITLE_PARTS
+    )
+    if any(term and term in title_key for term in excluded_title_keys):
         return None
 
     subjects = [x.strip() for x in (row.get("Subjects") or "").split(";") if x.strip()]
