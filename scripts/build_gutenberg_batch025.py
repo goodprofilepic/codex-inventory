@@ -465,6 +465,8 @@ def main() -> int:
     parser.add_argument("--inventory", action="append", default=[], type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--minimum-words", type=int, default=1200)
+    parser.add_argument("--max-accepted", type=int, default=None,
+                        help="Stop after this many complete texts pass all validation checks")
     args = parser.parse_args()
 
     works = json.loads(args.work_list.read_text(encoding="utf-8"))
@@ -498,6 +500,9 @@ def main() -> int:
     accepted: list[tuple[dict, str, str, int]] = []
     failed = []
     for index, work in enumerate(eligible, 1):
+        if args.max_accepted is not None and len(accepted) >= args.max_accepted:
+            print(f"REACHED ACCEPTED-TEXT TARGET: {args.max_accepted:,}; stopping further downloads")
+            break
         print(f"[{index}/{len(eligible)}] Fetching #{work['id']} — {work['title']} ({work['author']})")
         try:
             raw, source_url = download_text(session, int(work["id"]))
