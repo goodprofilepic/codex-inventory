@@ -58,8 +58,22 @@ def get_session() -> requests.Session:
     s.headers.update({"User-Agent": "ScriptoriumReadingRoomBatch029/1.0"})
     return s
 
-def get_json(url: str, timeout=(10, 45)) -> Any:
-    response = requests.get(url, timeout=timeout, headers={"User-Agent":"ScriptoriumReadingRoomBatch029/1.0"})
+def get_session() -> requests.Session:
+    s = requests.Session()
+    retry = Retry(
+        total=6, connect=6, read=3, backoff_factor=1.5,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset(["GET"]),
+        respect_retry_after_header=True,
+    )
+    s.mount("https://", HTTPAdapter(max_retries=retry, pool_connections=12, pool_maxsize=12))
+    s.headers.update({"User-Agent":"ScriptoriumReadingRoomBatch029/1.0"})
+    return s
+
+SESSION = get_session()
+
+def get_json(url: str, timeout=(20, 60)) -> Any:
+    response = SESSION.get(url, timeout=timeout)
     response.raise_for_status()
     return response.json()
 
