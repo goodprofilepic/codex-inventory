@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+import csv
+import json
+import re
+import sys
+from pathlib import Path
+import requests
+
+sys.path.insert(0, "scripts")
+import build_gutenberg_batch025 as builder
+
+BASE = "https://thesermonarchive.org/wp-json/tsa/v1"
+
+def get_json(url):
+    r = requests.get(url, timeout=(15, 90), headers={"User-Agent":"ScriptoriumResearch/1.0"})
+    r.raise_for_status()
+    return r.json()
+
+def main():
+    authors, titles = builder.load_inventory([Path("batch029/inventory.csv")])
+    raw = get_json(BASE + "/preachers")
+    print("API_TYPE:", type(raw).__name__)
+    if isinstance(raw, dict):
+        print("API_KEYS:", list(raw.keys()))
+        entries = raw.get("preachers") or raw.get("data") or raw.get("items") or raw.get("results") or []
+    elif isinstance(raw, list):
+        entries = raw
+    else:
+        entries = []
+    print("PREACHERS_RETURNED:", len(entries))
+    print("SAMPLE_JSON:", json.dumps(entries[:3], ensure_ascii=False)[:3500])
+
+    new = []
+    existing = []
+    for p in entries:
+        if not isinstance(p, dict):
+            continue
+        name = str(p.get("name") or p.get("title") or p.get("preacher") or "").strip()
+        slug = str(p.get("slug") or p.get("id") or "").strip()
+        if not name or not slug:
+            continue
+        if builder.author_is_in_inventory(name, authors):
+            existing.append((name, slug))
+        else:
+            new.append((name, slug))
+    print("NEW_AUTHORS:", len(new))
+    print("EXISTING_AUTHORS:", len(existing))
+    for name, slug in new:
+        print(f"NEW_PREACHER: {name} | {slug}")
+    print("EXISTING_SAMPLE:", existing[:80])
+
+    # Probe the public read-only sermon list schema without selecting text yet.
+    for name, slug in new[:3]:
+        try:
+            sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1")
+            if isinstance(sample, dict):
+                print(f"SERMON_SCHEMA {slug}: keys={list(sample.keys())}; sample={json.dumps(sample,ensure_ascii=False)[:1800]}")
+            else:
+                print(f"SERMON_SCHEMA {slug}: type={type(sample).__name__}; sample={json.dumps(sample,ensure_ascii=False)[:1800]}")
+        except Exception as e:
+            print("SERMON_PROBE_ERROR:",slug,type(e).__name__,str(e)[:400])
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
