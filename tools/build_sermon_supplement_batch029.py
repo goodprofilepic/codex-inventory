@@ -195,7 +195,7 @@ def validate_detail(detail: dict, item: dict) -> tuple[dict, str, int] | tuple[N
             f"{str(detail.get('url') or item.get('url') or '')}"
         ),
     }
-    return record, "", count
+    return record, body, count
 
 def format_file(record: dict, body: str) -> str:
     source_edition = record["source_edition"] or "Public-domain sermon edition; full imprint not stated in the source record."
@@ -288,10 +288,10 @@ def main() -> int:
     def fetch_detail(candidate: dict):
         try:
             detail = get_json(candidate["item"]["api"], timeout=(8, 35))
-            record, reason, count = validate_detail(detail, candidate["item"])
+            record, body_or_reason, count = validate_detail(detail, candidate["item"])
             if record is None:
-                return candidate, None, reason, count
-            return candidate, (record, extract_text((detail.get("texts") or [{}])[0].get("html") or ""), count), "", count
+                return candidate, None, body_or_reason, count
+            return candidate, (record, body_or_reason, count), "", count
         except Exception as exc:
             return candidate, None, f"{type(exc).__name__}: {exc}", 0
 
