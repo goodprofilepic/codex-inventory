@@ -162,9 +162,14 @@ def validate_detail(detail: dict, item: dict) -> tuple[dict, str, int] | tuple[N
         return None, "replacement/null/underscore characters", count
     if re.search(r"(?im)^\s*(?:transcriber'?s notes?|project gutenberg|produced by|contents|table of contents|illustrations)\s*$", body[:1600]):
         return None, "opening begins with front matter or transcription notes", count
-    first = next((p.strip() for p in body.split("\n\n") if p.strip()), "")
+    paragraphs = [p.strip() for p in body.split("\n\n") if p.strip()]
+    first = paragraphs[0] if paragraphs else ""
     if words(first) < 24:
-        return None, f"opening is only a heading/fragment ({first[:100]!r})", count
+        heading = len(first.split()) <= 16 and bool(re.fullmatch(r"[A-Z0-9][A-Za-z0-9 ,:;.'’!?()—-]{0,110}", first))
+        next_is_prose = len(paragraphs) > 1 and words(paragraphs[1]) >= 24
+        front_matter = first.casefold() in {"contents", "table of contents", "illustrations", "transcriber notes", "transcriber's notes"}
+        if not (heading and next_is_prose and not front_matter):
+            return None, f"opening is only a heading/fragment ({first[:100]!r})", count
     if re.search(r"(?im)\b(?:ocr error|scanned page|page image|transcribed from scan)\b", body[:3000]):
         return None, "scan/OCR boilerplate in opening", count
     odd = len(re.findall(r"[^\w\s.,;:!?…’‘“”\"'()\[\]{}—–/\-]", body)) / max(1, len(body))
@@ -362,7 +367,7 @@ def main() -> int:
             data = zf.read(name).decode("utf-8")
             if not all(re.search(rf"(?m)^{re.escape(h)}:", data) for h in HEADERS):
                 raise RuntimeError(f"Missing importer headers: {name}")
-            if re.search(r"(?m)^Rights Status:\s*(?!public_domain$)", data):
+            if not re.search(r"(?m)^Rights Status:\s*public_domain\s*$", data):
                 raise RuntimeError(f"Non-public-domain rights status: {name}")
     print(f"ZIP_BYTES: {args.out.stat().st_size:,}")
     for record, _body, count in selected:
