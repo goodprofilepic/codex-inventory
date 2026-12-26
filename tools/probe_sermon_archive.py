@@ -21,7 +21,7 @@ def scrape_preachers_page():
     url = "https://thesermonarchive.org/preachers/"
     r = requests.get(url, timeout=(8, 25), headers={"User-Agent":"ScriptoriumResearch/1.0"})
     r.raise_for_status()
-    pattern = re.compile(r'<a[^>]+href=["\\']/?preachers/([^"\\']+?)/?["\\'][^>]*>(.*?)</a>', re.I | re.S)
+    pattern = re.compile(r"""<a[^>]+href=["']/?preachers/([^"']+?)/?["'][^>]*>(.*?)</a>""", re.I | re.S)
     found = {}
     for slug, label in pattern.findall(r.text):
         name = re.sub(r"<[^>]+>", " ", label)
