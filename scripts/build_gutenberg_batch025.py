@@ -66,22 +66,20 @@ _HONORIFIC_TOKENS = {
     "general","president","hon","the",
 }
 _DATE_PATTERNS = (
-    re.compile(r"(?i)\\b(?:circa|ca\\.?|fl\\.?|active|born|died|b\\.?|d\\.?)\\s*\\d{3,4}\\??\\s*(?:[-–—/]\\s*\\d{3,4}\\??)?"),
-    re.compile(r"\\(?\\s*\\d{3,4}\\??\\s*[-–—]\\s*\\d{3,4}\\??\\s*\\)?"),
-    re.compile(r"\\b\\d{3,4}\\??\\b"),
+    re.compile(r"(?i)\b(?:circa|ca\.?|fl\.?|active|born|died|b\.?|d\.?)\s*\d{3,4}\??\s*(?:[-–—/]\s*\d{3,4}\??)?"),
+    re.compile(r"\(?\s*\d{3,4}\??\s*[-–—]\s*\d{3,4}\??\s*\)?"),
+    re.compile(r"\b\d{3,4}\??\b"),
 )
 
 def canonical_author_display(name: str) -> str:
     value = (name or "").strip()
-    value = re.sub(r"\\[[^\\]]*\\]", " ", value)
-    value = re.sub(r"\\([^)]*\\)", " ", value)
+    value = re.sub(r"\[[^\]]*\]", " ", value)
+    value = re.sub(r"\([^)]*\)", " ", value)
     for pattern in _DATE_PATTERNS:
         value = pattern.sub(" ", value)
-    # Tokenize each authority-heading segment separately before deciding
-    # whether it is "Surname, Given" or already "Given, Surname".
     chunks = []
     for chunk in value.split(","):
-        raw_tokens = re.findall(r"[^\\W_]+(?:['’.-][^\\W_]+)*", chunk, flags=re.UNICODE)
+        raw_tokens = re.findall(r"[^\W_]+(?:['’.-][^\W_]+)*", chunk, flags=re.UNICODE)
         tokens = [t for t in raw_tokens if ascii_fold(t).casefold().strip(".") not in _HONORIFIC_TOKENS]
         if tokens:
             chunks.append(tokens)
@@ -91,29 +89,21 @@ def canonical_author_display(name: str) -> str:
         first = chunks[0]
         rest = [token for chunk in chunks[1:] for token in chunk]
         first_key = ascii_fold(first[0]).casefold().strip(".")
-        if first_key in _GIVEN_NAME_HINTS:
-            tokens = first + rest
-        else:
-            tokens = rest + first
+        tokens = first + rest if first_key in _GIVEN_NAME_HINTS else rest + first
     else:
         tokens = chunks[0]
     formatted = []
     for token in tokens:
         plain = ascii_fold(token).casefold()
-        if len(plain) == 1 and plain.isalpha():
-            formatted.append(plain.upper() + ".")
-        else:
-            formatted.append(token)
-    return re.sub(r"\\s+", " ", " ".join(formatted)).strip(" ,;.")
+        formatted.append(plain.upper() + "." if len(plain) == 1 and plain.isalpha() else token)
+    return re.sub(r"\s+", " ", " ".join(formatted)).strip(" ,;.")
 
 def canonical_author_tokens(name: str) -> list[str]:
-    canonical = canonical_author_display(name)
-    return name_parts(canonical)
+    return name_parts(canonical_author_display(name))
 
 def person_candidates(name: str) -> list[str]:
-    # A work attributed to multiple named authors is blocked if any named
-    # contributor is already in the inventory.
-    pieces = re.split(r"\\s+(?:and|&)\\s+", name or "", flags=re.I)
+    # Block a work when any named contributor has already appeared.
+    pieces = re.split(r"\s+(?:and|&)\s+", name or "", flags=re.I)
     return [p.strip(" ,;") for p in pieces if p.strip(" ,;")]
 
 def identity(name: str) -> tuple[str, str]:
@@ -124,9 +114,7 @@ def identity(name: str) -> tuple[str, str]:
     surname_start = len(tokens) - 1
     while surname_start > 0 and tokens[surname_start - 1] in particles:
         surname_start -= 1
-    surname = " ".join(tokens[surname_start:])
-    first = tokens[0]
-    return surname, first[:1]
+    return " ".join(tokens[surname_start:]), tokens[0][:1]
 
 def authors_equivalent(a: str, b: str) -> bool:
     ap, bp = canonical_author_tokens(a), canonical_author_tokens(b)
@@ -138,8 +126,8 @@ def authors_equivalent(a: str, b: str) -> bool:
     bsur, bfirst = identity(b)
     if not asur or asur != bsur or not afirst or afirst != bfirst:
         return False
-    # Same surname + first initial is not enough for two fully-spelled, different
-    # first names. Permit expansion only where one side actually uses initials.
+    # Do not merge two different fully spelled first names merely because their
+    # initials match. Allow initials to expand to full given names.
     if len(ap[0]) > 1 and len(bp[0]) > 1 and ap[0] != bp[0]:
         return False
     a_middle = [x[0] for x in ap[1:-1]]
