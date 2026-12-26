@@ -104,8 +104,8 @@ def canonical_author_tokens(name: str) -> list[str]:
 def canonical_author_variants(name: str) -> list[str]:
     # Parentheses often preserve a catalog alias (e.g. Bar Hebraeus /
     # Gregory John Bar-Hebraeus). Compare both forms to avoid re-imports.
-    variants = [canonical_author_display(re.sub(r"\\([^)]*\\)", " ", name or ""))]
-    for alias in re.findall(r"\\(([^)]*)\\)", name or ""):
+    variants = [canonical_author_display(re.sub(r"\([^)]*\)", " ", name or ""))]
+    for alias in re.findall(r"\(([^)]*)\)", name or ""):
         clean = canonical_author_display(alias)
         if len(name_parts(clean)) >= 2:
             variants.append(clean)
