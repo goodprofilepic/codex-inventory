@@ -264,7 +264,7 @@ def main() -> int:
                     continue
                 cleaned.append(item)
             cleaned.sort(key=lambda x: int(x.get("word_count") or 0), reverse=True)
-            return preacher, cleaned[:3], ""
+            return preacher, cleaned[:2], ""
         except Exception as exc:
             return preacher, [], f"{type(exc).__name__}: {exc}"
 
