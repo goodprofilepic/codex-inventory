@@ -71,7 +71,7 @@ def main():
     # Probe the public read-only sermon list schema without selecting text yet.
     for name, slug in new[:1]:
         try:
-            sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1", timeout=(5,10))
+            sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1", timeout=(4,7))
             if isinstance(sample, dict):
                 items = sample.get("items") or []
                 print(f"SERMON_SCHEMA {slug}: keys={list(sample.keys())}; total={sample.get('total')}; sample={json.dumps(items[:2],ensure_ascii=False)[:1800]}")
