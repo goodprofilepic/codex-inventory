@@ -69,17 +69,17 @@ def main():
     print("EXISTING_SAMPLE:", existing[:80])
 
     # Probe the public read-only sermon list schema without selecting text yet.
-    for name, slug in new[:3]:
+    for name, slug in new[:1]:
         try:
-            sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1", timeout=(5,15))
+            sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1", timeout=(5,10))
             if isinstance(sample, dict):
                 items = sample.get("items") or []
                 print(f"SERMON_SCHEMA {slug}: keys={list(sample.keys())}; total={sample.get('total')}; sample={json.dumps(items[:2],ensure_ascii=False)[:1800]}")
-                for item in items[:2]:
+                for item in items[:1]:
                     api = item.get("api")
                     if not api:
                         continue
-                    detail = get_json(api, timeout=(5,20))
+                    detail = get_json(api, timeout=(5,10))
                     print(f"SERMON_DETAIL {slug}/{item.get('title','')}: keys={list(detail.keys()) if isinstance(detail,dict) else type(detail).__name__}")
                     if isinstance(detail, dict):
                         for key in ("title","preacher","text","content","body","source","source_credit","citation","collection","date","language","word_count"):
