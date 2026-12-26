@@ -101,6 +101,16 @@ def canonical_author_display(name: str) -> str:
 def canonical_author_tokens(name: str) -> list[str]:
     return name_parts(canonical_author_display(name))
 
+def canonical_author_variants(name: str) -> list[str]:
+    # Parentheses often preserve a catalog alias (e.g. Bar Hebraeus /
+    # Gregory John Bar-Hebraeus). Compare both forms to avoid re-imports.
+    variants = [canonical_author_display(re.sub(r"\\([^)]*\\)", " ", name or ""))]
+    for alias in re.findall(r"\\(([^)]*)\\)", name or ""):
+        clean = canonical_author_display(alias)
+        if len(name_parts(clean)) >= 2:
+            variants.append(clean)
+    return list(dict.fromkeys(x for x in variants if x))
+
 def person_candidates(name: str) -> list[str]:
     # Block a work when any named contributor has already appeared.
     pieces = re.split(r"\s+(?:and|&)\s+", name or "", flags=re.I)
@@ -116,7 +126,7 @@ def identity(name: str) -> tuple[str, str]:
         surname_start -= 1
     return " ".join(tokens[surname_start:]), tokens[0][:1]
 
-def authors_equivalent(a: str, b: str) -> bool:
+def _authors_equivalent_primary(a: str, b: str) -> bool:
     ap, bp = canonical_author_tokens(a), canonical_author_tokens(b)
     if not ap or not bp:
         return False
@@ -126,8 +136,6 @@ def authors_equivalent(a: str, b: str) -> bool:
     bsur, bfirst = identity(b)
     if not asur or asur != bsur or not afirst or afirst != bfirst:
         return False
-    # Do not merge two different fully spelled first names merely because their
-    # initials match. Allow initials to expand to full given names.
     if len(ap[0]) > 1 and len(bp[0]) > 1 and ap[0] != bp[0]:
         return False
     a_middle = [x[0] for x in ap[1:-1]]
@@ -135,6 +143,13 @@ def authors_equivalent(a: str, b: str) -> bool:
     if a_middle and b_middle and a_middle != b_middle:
         return False
     return True
+
+def authors_equivalent(a: str, b: str) -> bool:
+    return any(
+        _authors_equivalent_primary(av, bv)
+        for av in canonical_author_variants(a)
+        for bv in canonical_author_variants(b)
+    )
 
 def normalize_title(title: str) -> str:
     return " ".join(name_parts(title))
@@ -255,6 +270,11 @@ def extract_gutenberg_body(raw: str, work: dict | None = None) -> str:
     source_header = raw[:start.start()].casefold()
     scan_markers = (
         "ocr",
+        "optical character recognition",
+        "transcribed from scan",
+        "transcribed from a scan",
+        "text generated from scanned images",
+        "proofread from page images",
         "based on page images",
         "page images provided",
         "this file was produced from images",
@@ -557,11 +577,16 @@ def main() -> int:
 
     session = get_session()
     accepted: list[tuple[dict, str, str, int]] = []
+    accepted_author_keys: set[tuple[str, ...]] = set()
     failed = []
     for index, work in enumerate(eligible, 1):
         if args.max_accepted is not None and len(accepted) >= args.max_accepted:
             print(f"REACHED ACCEPTED-TEXT TARGET: {args.max_accepted:,}; stopping further downloads")
             break
+        author_key = tuple(sorted(canonical_author_tokens(work["author"])))
+        if author_key in accepted_author_keys:
+            print(f"SKIP SAME AUTHOR ALREADY ACCEPTED: {work['author']} — {work['title']}")
+            continue
         print(f"[{index}/{len(eligible)}] Fetching #{work['id']} — {work['title']} ({work['author']})")
         try:
             raw, source_url = download_text(session, int(work["id"]))
@@ -614,6 +639,7 @@ def main() -> int:
             if "holypig.com" in lowered or "ebook" in lowered and "www.gutenberg.org" in lowered:
                 raise ValueError("Detected unrelated eBook/site boilerplate in the body")
             accepted.append((work, source_url, body, words))
+            accepted_author_keys.add(author_key)
             print(f"  ACCEPTED: {words:,} words; {len(body):,} characters")
         except Exception as exc:
             failed.append((work["author"], work["title"], str(exc)))
