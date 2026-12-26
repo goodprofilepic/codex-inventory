@@ -1,0 +1,3 @@
+# Scriptorium Gutenberg Batch 029
+
+Target: 376 accepted complete Christian public-domain texts from new authors, with one accepted work per author. Duplicate screening combines the December 16 Reading Room inventory, the December 12 full export, all prior Gutenberg batch inventory records, and the actual included-author/title logs from Batches 027 and 028. Creator names are normalized for inverted forms, life dates, honorifics, initials, and parenthetical aliases. Texts must be English plain-text Gutenberg editions and pass the scan/OCR-provenance, opening-position, character-quality, 1,200-word minimum, and metadata validation gates.
