@@ -82,11 +82,20 @@ def main():
                     detail = get_json(api, timeout=(5,10))
                     print(f"SERMON_DETAIL {slug}/{item.get('title','')}: keys={list(detail.keys()) if isinstance(detail,dict) else type(detail).__name__}")
                     if isinstance(detail, dict):
-                        for key in ("title","preacher","text","content","body","source","source_credit","citation","collection","date","language","word_count"):
+                        for key in ("title","preacher","source","collection","preached_on","language","word_count","cleanup_level","texts","refs"):
                             if key in detail:
                                 value = detail[key]
                                 rendered = value if isinstance(value,str) else json.dumps(value,ensure_ascii=False)
-                                print(f"DETAIL_FIELD {key}: {rendered[:1100]}")
+                                print(f"DETAIL_FIELD {key}: {rendered[:1800]}")
+                        texts = detail.get("texts")
+                        if isinstance(texts, dict):
+                            for lang, item in texts.items():
+                                rendered = item if isinstance(item,str) else json.dumps(item,ensure_ascii=False)
+                                print(f"TEXT_VARIANT {lang}: {rendered[:1400]}")
+                        elif isinstance(texts, list):
+                            for item in texts[:2]:
+                                rendered = item if isinstance(item,str) else json.dumps(item,ensure_ascii=False)
+                                print(f"TEXT_VARIANT: {rendered[:1400]}")
             else:
                 print(f"SERMON_SCHEMA {slug}: type={type(sample).__name__}; sample={json.dumps(sample,ensure_ascii=False)[:1800]}")
         except Exception as e:
