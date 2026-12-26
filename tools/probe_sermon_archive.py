@@ -73,7 +73,20 @@ def main():
         try:
             sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1", timeout=(5,15))
             if isinstance(sample, dict):
-                print(f"SERMON_SCHEMA {slug}: keys={list(sample.keys())}; sample={json.dumps(sample,ensure_ascii=False)[:1800]}")
+                items = sample.get("items") or []
+                print(f"SERMON_SCHEMA {slug}: keys={list(sample.keys())}; total={sample.get('total')}; sample={json.dumps(items[:2],ensure_ascii=False)[:1800]}")
+                for item in items[:2]:
+                    api = item.get("api")
+                    if not api:
+                        continue
+                    detail = get_json(api, timeout=(5,20))
+                    print(f"SERMON_DETAIL {slug}/{item.get('title','')}: keys={list(detail.keys()) if isinstance(detail,dict) else type(detail).__name__}")
+                    if isinstance(detail, dict):
+                        for key in ("title","preacher","text","content","body","source","source_credit","citation","collection","date","language","word_count"):
+                            if key in detail:
+                                value = detail[key]
+                                rendered = value if isinstance(value,str) else json.dumps(value,ensure_ascii=False)
+                                print(f"DETAIL_FIELD {key}: {rendered[:1100]}")
             else:
                 print(f"SERMON_SCHEMA {slug}: type={type(sample).__name__}; sample={json.dumps(sample,ensure_ascii=False)[:1800]}")
         except Exception as e:
