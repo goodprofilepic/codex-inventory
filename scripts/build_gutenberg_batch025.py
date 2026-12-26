@@ -39,43 +39,114 @@ def ascii_fold(s: str) -> str:
 def name_parts(name: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", ascii_fold(name).casefold())
 
+# Gutenberg's creator field is frequently an authority heading rather than a
+# reader-facing name: "Brown, John, 1610?-1679", "William, 1494?-1536 Tyndale",
+# or "Campion, Edmund, Saint". Normalize dates, titles, and inversion once so
+# both discovery and the final builder use the same identity rules.
+_GIVEN_NAME_HINTS = {
+    "aaron","abraham","adam","adelaide","agnes","alan","albert","alexander",
+    "alfred","alice","amanda","amelia","andrew","anna","anne","anthony",
+    "arthur","augustine","barbara","basil","benedict","benjamin","bernard",
+    "bridget","catherine","charles","christopher","clara","daniel","david",
+    "dorothy","edmund","edward","elizabeth","ellen","emily","esther","eugene",
+    "eusebius","francis","frederick","george","gerald","gregory","hannah",
+    "harriet","harry","henry","herbert","hugh","isaac","isabella","james",
+    "jane","janet","jean","jerome","jesse","joan","john","jonathan","joseph",
+    "joshua","judith","julia","julian","justin","laura","lawrence","leonard",
+    "louis","lucy","lydia","margaret","maria","mark","martin","mary","matthew",
+    "michael","nicholas","oliver","oscar","patrick","paul","peter","philip",
+    "quentin","ralph","raymond","rebecca","richard","robert","roger","samuel",
+    "sarah","simon","stephen","susan","thomas","timothy","william","wilson",
+}
+_HONORIFIC_TOKENS = {
+    "saint","st","rev","reverend","revd","dr","doctor","prof","professor",
+    "sir","dame","bishop","archbishop","cardinal","pope","pastor","elder",
+    "father","fr","brother","sister","canon","deacon","venerable","blessed",
+    "right","very","honourable","honorable","lady","lord","captain","colonel",
+    "general","president","hon","the",
+}
+_DATE_PATTERNS = (
+    re.compile(r"(?i)\\b(?:circa|ca\\.?|fl\\.?|active|born|died|b\\.?|d\\.?)\\s*\\d{3,4}\\??\\s*(?:[-–—/]\\s*\\d{3,4}\\??)?"),
+    re.compile(r"\\(?\\s*\\d{3,4}\\??\\s*[-–—]\\s*\\d{3,4}\\??\\s*\\)?"),
+    re.compile(r"\\b\\d{3,4}\\??\\b"),
+)
+
+def canonical_author_display(name: str) -> str:
+    value = (name or "").strip()
+    value = re.sub(r"\\[[^\\]]*\\]", " ", value)
+    value = re.sub(r"\\([^)]*\\)", " ", value)
+    for pattern in _DATE_PATTERNS:
+        value = pattern.sub(" ", value)
+    # Tokenize each authority-heading segment separately before deciding
+    # whether it is "Surname, Given" or already "Given, Surname".
+    chunks = []
+    for chunk in value.split(","):
+        raw_tokens = re.findall(r"[^\\W_]+(?:['’.-][^\\W_]+)*", chunk, flags=re.UNICODE)
+        tokens = [t for t in raw_tokens if ascii_fold(t).casefold().strip(".") not in _HONORIFIC_TOKENS]
+        if tokens:
+            chunks.append(tokens)
+    if not chunks:
+        return ""
+    if len(chunks) > 1:
+        first = chunks[0]
+        rest = [token for chunk in chunks[1:] for token in chunk]
+        first_key = ascii_fold(first[0]).casefold().strip(".")
+        if first_key in _GIVEN_NAME_HINTS:
+            tokens = first + rest
+        else:
+            tokens = rest + first
+    else:
+        tokens = chunks[0]
+    formatted = []
+    for token in tokens:
+        plain = ascii_fold(token).casefold()
+        if len(plain) == 1 and plain.isalpha():
+            formatted.append(plain.upper() + ".")
+        else:
+            formatted.append(token)
+    return re.sub(r"\\s+", " ", " ".join(formatted)).strip(" ,;.")
+
+def canonical_author_tokens(name: str) -> list[str]:
+    canonical = canonical_author_display(name)
+    return name_parts(canonical)
+
 def person_candidates(name: str) -> list[str]:
-    # A work attributed to multiple named authors is blocked if either author
-    # already appears in the Library; this avoids accidental author repeats.
-    pieces = re.split(r"\s+(?:and|&)\s+", name or "", flags=re.I)
+    # A work attributed to multiple named authors is blocked if any named
+    # contributor is already in the inventory.
+    pieces = re.split(r"\\s+(?:and|&)\\s+", name or "", flags=re.I)
     return [p.strip(" ,;") for p in pieces if p.strip(" ,;")]
 
 def identity(name: str) -> tuple[str, str]:
-    raw = ascii_fold(name or "").strip()
-    if "," in raw:
-        first_piece, rest = raw.split(",", 1)
-        surname_tokens = name_parts(first_piece)
-        given_tokens = name_parts(rest)
-    else:
-        tokens = name_parts(raw)
-        surname_tokens = tokens[-2:] if len(tokens) >= 2 and tokens[-1] in {"gould"} else tokens[-1:]
-        given_tokens = tokens[:-len(surname_tokens)] if surname_tokens else []
-    surname = " ".join(surname_tokens)
-    first = given_tokens[0] if given_tokens else ""
+    tokens = canonical_author_tokens(name)
+    if not tokens:
+        return "", ""
+    particles = {"de","del","della","di","du","la","le","van","von","da","dos","das"}
+    surname_start = len(tokens) - 1
+    while surname_start > 0 and tokens[surname_start - 1] in particles:
+        surname_start -= 1
+    surname = " ".join(tokens[surname_start:])
+    first = tokens[0]
     return surname, first[:1]
 
 def authors_equivalent(a: str, b: str) -> bool:
-    ap, bp = name_parts(a), name_parts(b)
+    ap, bp = canonical_author_tokens(a), canonical_author_tokens(b)
     if not ap or not bp:
         return False
     if ap == bp or sorted(ap) == sorted(bp):
         return True
     asur, afirst = identity(a)
     bsur, bfirst = identity(b)
-    if asur and bsur and asur == bsur and afirst and bfirst and afirst == bfirst:
-        return True
-    # Initials may be expanded or contracted in authority exports.
-    if asur and bsur and asur == bsur:
-        a_initials = [x[0] for x in ap[:-1] if x]
-        b_initials = [x[0] for x in bp[:-1] if x]
-        if a_initials and b_initials and a_initials[0] == b_initials[0]:
-            return True
-    return False
+    if not asur or asur != bsur or not afirst or afirst != bfirst:
+        return False
+    # Same surname + first initial is not enough for two fully-spelled, different
+    # first names. Permit expansion only where one side actually uses initials.
+    if len(ap[0]) > 1 and len(bp[0]) > 1 and ap[0] != bp[0]:
+        return False
+    a_middle = [x[0] for x in ap[1:-1]]
+    b_middle = [x[0] for x in bp[1:-1]]
+    if a_middle and b_middle and a_middle != b_middle:
+        return False
+    return True
 
 def normalize_title(title: str) -> str:
     return " ".join(name_parts(title))
