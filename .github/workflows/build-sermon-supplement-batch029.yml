@@ -1,0 +1,42 @@
+name: Build Scriptorium Sermon Supplement Batch 029
+
+on:
+  push:
+    branches:
+      - batch029-gutenberg
+    paths:
+      - 'tools/build_sermon_supplement_batch029.py'
+      - '.github/workflows/build-sermon-supplement-batch029.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-sermon-supplement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Batch 029 supplement builder and inventory
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install requests
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Fetch and validate public-domain sermon texts
+        run: |
+          python tools/build_sermon_supplement_batch029.py \
+            --inventory batch029/inventory.csv \
+            --target 201 \
+            --max-per-author 2 \
+            --workers 8 \
+            --out build/Scriptorium_Sermon_Supplement_Batch_029.zip
+      - name: Upload sermon supplement
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scriptorium_Sermon_Supplement_Batch_029
+          path: build/Scriptorium_Sermon_Supplement_Batch_029.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
