@@ -1,0 +1,53 @@
+name: Build Scriptorium Gutenberg Batch 029
+
+on:
+  push:
+    branches:
+      - batch029-gutenberg
+    paths:
+      - 'batch029/**'
+      - '.github/workflows/build-gutenberg-batch029.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-batch-029:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Batch 029 inventory, builder, and discovery script
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install downloader dependencies
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Discover new-author Christian plain-text works
+        run: |
+          python batch029/discover_batch029.py \
+            --inventory batch029/inventory.csv \
+            --max-candidates 1300 \
+            --out batch029/works-screened.json
+
+      - name: Retrieve, deduplicate, clean, and validate complete texts
+        run: |
+          python scripts/build_gutenberg_batch025.py \
+            --work-list batch029/works-screened.json \
+            --inventory batch029/inventory.csv \
+            --minimum-words 1200 \
+            --max-accepted 376 \
+            --out build/Scriptorium_Gutenberg_Batch_029.zip
+
+      - name: Upload the finished ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scriptorium_Gutenberg_Batch_029
+          path: build/Scriptorium_Gutenberg_Batch_029.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
