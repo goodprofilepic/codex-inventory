@@ -3,6 +3,7 @@ import csv
 import json
 import re
 import sys
+from html import unescape
 from pathlib import Path
 import requests
 
@@ -11,22 +12,40 @@ import build_gutenberg_batch025 as builder
 
 BASE = "https://thesermonarchive.org/wp-json/tsa/v1"
 
-def get_json(url):
-    r = requests.get(url, timeout=(15, 90), headers={"User-Agent":"ScriptoriumResearch/1.0"})
+def get_json(url, timeout=(8, 25)):
+    r = requests.get(url, timeout=timeout, headers={"User-Agent":"ScriptoriumResearch/1.0"})
     r.raise_for_status()
     return r.json()
 
+def scrape_preachers_page():
+    url = "https://thesermonarchive.org/preachers/"
+    r = requests.get(url, timeout=(8, 25), headers={"User-Agent":"ScriptoriumResearch/1.0"})
+    r.raise_for_status()
+    pattern = re.compile(r'<a[^>]+href=["\\']/?preachers/([^"\\']+?)/?["\\'][^>]*>(.*?)</a>', re.I | re.S)
+    found = {}
+    for slug, label in pattern.findall(r.text):
+        name = re.sub(r"<[^>]+>", " ", label)
+        name = re.sub(r"\\s+", " ", unescape(name)).strip()
+        if name and name.casefold() not in {"preachers"}:
+            found[slug.strip("/")] = name
+    return [{"name": name, "slug": slug} for slug, name in found.items()]
+
 def main():
     authors, titles = builder.load_inventory([Path("batch029/inventory.csv")])
-    raw = get_json(BASE + "/preachers")
-    print("API_TYPE:", type(raw).__name__)
-    if isinstance(raw, dict):
-        print("API_KEYS:", list(raw.keys()))
-        entries = raw.get("preachers") or raw.get("data") or raw.get("items") or raw.get("results") or []
-    elif isinstance(raw, list):
-        entries = raw
-    else:
-        entries = []
+    try:
+        raw = get_json(BASE + "/preachers")
+        print("API_TYPE:", type(raw).__name__)
+        if isinstance(raw, dict):
+            print("API_KEYS:", list(raw.keys()))
+            entries = raw.get("preachers") or raw.get("data") or raw.get("items") or raw.get("results") or []
+        elif isinstance(raw, list):
+            entries = raw
+        else:
+            entries = []
+    except Exception as exc:
+        print("API_PREACHERS_FAILED:", type(exc).__name__, str(exc)[:400])
+        entries = scrape_preachers_page()
+        print("PREACHERS_SOURCE: static HTML listing")
     print("PREACHERS_RETURNED:", len(entries))
     print("SAMPLE_JSON:", json.dumps(entries[:3], ensure_ascii=False)[:3500])
 
@@ -52,7 +71,7 @@ def main():
     # Probe the public read-only sermon list schema without selecting text yet.
     for name, slug in new[:3]:
         try:
-            sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1")
+            sample = get_json(BASE + "/sermons?preacher=" + requests.utils.quote(slug) + "&page=1", timeout=(5,15))
             if isinstance(sample, dict):
                 print(f"SERMON_SCHEMA {slug}: keys={list(sample.keys())}; sample={json.dumps(sample,ensure_ascii=False)[:1800]}")
             else:
