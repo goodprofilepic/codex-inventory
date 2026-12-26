@@ -1,0 +1,67 @@
+name: Build Scriptorium Gutenberg Supplement Batch 029
+
+on:
+  push:
+    branches:
+      - batch029-gutenberg
+    paths:
+      - 'batch029/discover_batch029.py'
+      - 'batch029/inventory.csv'
+      - '.github/workflows/build-gutenberg-supplement-batch029.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-gutenberg-supplement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Batch 029 discovery, inventory, and builder
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install downloader dependencies
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Verify author normalization
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "scripts")
+          import build_gutenberg_batch025 as b
+          cases = {
+              "Brown, John, 1610?-1679": "John Brown",
+              "William, 1494?-1536 Tyndale": "William Tyndale",
+              "Thomas, Aquinas, Saint, 1225?-1274": "Thomas Aquinas",
+              "Campion, Edmund, Saint": "Edmund Campion",
+          }
+          for raw, expected in cases.items():
+              actual = b.canonical_author_display(raw)
+              assert actual == expected, (raw, actual, expected)
+          print("Author normalization checks passed.")
+          PY
+      - name: Discover additional Christian works by remaining new authors
+        run: |
+          python batch029/discover_batch029.py \
+            --inventory batch029/inventory.csv \
+            --max-candidates 1300 \
+            --max-per-author 4 \
+            --out batch029/works-screened-round2.json
+      - name: Retrieve and validate additional complete texts
+        run: |
+          python scripts/build_gutenberg_batch025.py \
+            --work-list batch029/works-screened-round2.json \
+            --inventory batch029/inventory.csv \
+            --minimum-words 1200 \
+            --max-accepted 201 \
+            --out build/Scriptorium_Gutenberg_Supplement_Batch_029.zip
+      - name: Upload Gutenberg supplement
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scriptorium_Gutenberg_Supplement_Batch_029
+          path: build/Scriptorium_Gutenberg_Supplement_Batch_029.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
